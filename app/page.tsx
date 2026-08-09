@@ -102,9 +102,8 @@ export default async function Home({
           Where the river remembers its people.
         </h2>
         <p className="rise rise-3 pb-6 text-[0.98rem] text-[var(--ink-soft)]">
-          {stats.total.toLocaleString("en-CA")} notices from Miramichi&rsquo;s
-          funeral homes{stats.earliestYear ? `, ${stats.earliestYear} to today` : ""} —
-          gathered in one place.
+          A peaceful, ad-free place to remember loved ones — thoughtfully made,
+          easy to read, and free for the whole community.
         </p>
         <form action="/" method="get" role="search" className="rise rise-3 flex gap-2">
           <label htmlFor="q" className="sr-only">
@@ -218,8 +217,8 @@ export default async function Home({
             )}
           </div>
           <Reveal className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {result.rows.map((o) => (
-              <NoticeCard key={o.id} o={o} />
+            {result.rows.map((o, i) => (
+              <NoticeCard key={o.id} o={o} priority={i < 4} />
             ))}
           </Reveal>
 

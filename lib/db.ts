@@ -1,5 +1,6 @@
 import { createClient, type Client, type InArgs } from "@libsql/client";
 import path from "node:path";
+import { memoTtl } from "@/lib/cache";
 
 /**
  * Storage: SQLite either as a local file (development / self-hosted) or a
@@ -429,14 +430,13 @@ export async function listObituaries(opts: ListOptions = {}): Promise<ListResult
   const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
   const orderBy = `ORDER BY ${EFFECTIVE_DATE} DESC, o.name ASC`;
 
-  const totalRow = await one<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM obituaries o ${where}`,
-    args
-  );
-  const rows = await all<ObituaryRow>(
-    `SELECT o.* FROM obituaries o ${where} ${orderBy} LIMIT ? OFFSET ?`,
-    [...args, perPage, offset] as InArgs
-  );
+  const [totalRow, rows] = await Promise.all([
+    one<{ n: number }>(`SELECT COUNT(*) AS n FROM obituaries o ${where}`, args),
+    all<ObituaryRow>(
+      `SELECT o.* FROM obituaries o ${where} ${orderBy} LIMIT ? OFFSET ?`,
+      [...args, perPage, offset] as InArgs
+    ),
+  ]);
 
   return { rows, total: Number(totalRow?.n ?? 0), page, perPage };
 }
@@ -445,7 +445,7 @@ export async function getObituary(id: string): Promise<ObituaryRow | null> {
   return one<ObituaryRow>("SELECT * FROM obituaries WHERE id = ?", [id]);
 }
 
-export async function listFuneralHomes(): Promise<
+async function listFuneralHomesUncached(): Promise<
   { funeral_home: string; n: number }[]
 > {
   const rows = await all<{ funeral_home: string; n: number }>(
@@ -454,8 +454,10 @@ export async function listFuneralHomes(): Promise<
   return rows.map((r) => ({ ...r, n: Number(r.n) }));
 }
 
-/** Notice counts by year, newest first — powers the archive browser. */
-export async function listYears(): Promise<{ year: string; n: number }[]> {
+/** Cached: the set of homes changes ~never. */
+export const listFuneralHomes = memoTtl(listFuneralHomesUncached, 10 * 60 * 1000);
+
+async function listYearsUncached(): Promise<{ year: string; n: number }[]> {
   const rows = await all<{ year: string; n: number }>(
     `SELECT substr(${EFFECTIVE_DATE}, 1, 4) AS year, COUNT(*) AS n
      FROM obituaries o
@@ -465,13 +467,16 @@ export async function listYears(): Promise<{ year: string; n: number }[]> {
   return rows.map((r) => ({ year: String(r.year), n: Number(r.n) }));
 }
 
+/** Cached: notice counts by year, newest first — powers the archive browser. */
+export const listYears = memoTtl(listYearsUncached, 10 * 60 * 1000);
+
 export interface ArchiveStats {
   total: number;
   earliestYear: string | null;
   withPortrait: number;
 }
 
-export async function archiveStats(): Promise<ArchiveStats> {
+async function archiveStatsUncached(): Promise<ArchiveStats> {
   const row = await one<{ total: number; earliest: string | null; portraits: number }>(
     `SELECT COUNT(*) AS total,
             MIN(CASE WHEN ${EFFECTIVE_DATE} >= '1900' THEN substr(${EFFECTIVE_DATE},1,4) END) AS earliest,
@@ -484,6 +489,9 @@ export async function archiveStats(): Promise<ArchiveStats> {
     withPortrait: Number(row?.portraits ?? 0),
   };
 }
+
+/** Cached: totals move a few times a week. */
+export const archiveStats = memoTtl(archiveStatsUncached, 10 * 60 * 1000);
 
 /** Rows still missing full text that enrichment should try, oldest attempts first. */
 export async function rowsNeedingEnrichment(

@@ -1,6 +1,13 @@
 import { ImageResponse } from "next/og";
 import { archiveStats } from "@/lib/db";
-import { loadOgFonts, ogFontsOption, ogPalette, OgRiver, OG_SIZE } from "@/lib/og";
+import {
+  loadOgFonts,
+  ogFontsOption,
+  ogPalette,
+  OgRiver,
+  OgViolet,
+  OG_SIZE,
+} from "@/lib/og";
 
 export const size = OG_SIZE;
 export const contentType = "image/png";
@@ -28,10 +35,17 @@ export default async function OgImage() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          background: ogPalette.paper,
+          background: `linear-gradient(180deg, #F1F0E7 0%, ${ogPalette.paper} 55%)`,
           fontFamily: "Newsreader",
+          position: "relative",
         }}
       >
+        <div style={{ position: "absolute", top: 36, left: 44, display: "flex", opacity: 0.85 }}>
+          <OgViolet size={54} />
+        </div>
+        <div style={{ position: "absolute", bottom: 36, right: 44, display: "flex", opacity: 0.85 }}>
+          <OgViolet size={54} />
+        </div>
         <div
           style={{
             fontSize: 24,

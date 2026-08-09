@@ -47,6 +47,51 @@ export function ogFontsOption(
   ];
 }
 
+/** A small violet bloom for the card corner. */
+export function OgViolet({ size = 46 }: { size?: number }): ReactElement {
+  return (
+    <svg
+      viewBox="0 0 80 84"
+      width={size}
+      height={size * 1.05}
+      stroke="#7C6C96"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      fill="none"
+    >
+      <path d="M40 80 C 41 66, 38 46, 40 33" />
+      {[0, 72, 144, 216, 288].map((a) => (
+        <g key={a} transform={`rotate(${a} 40 26)`}>
+          <path d="M40 26 C 36.5 21, 36.5 14.5, 40 12.5 C 43.5 14.5, 43.5 21, 40 26" />
+        </g>
+      ))}
+      <circle cx="40" cy="26" r="2.6" fill="#96683B" stroke="none" />
+      <path d="M41 68 C 50 68, 58 62, 58 54 C 58 50, 54 48, 50.5 50 C 45 53, 42 60, 41 68" />
+    </svg>
+  );
+}
+
+/** Fetch a portrait and inline it for the card; null when unusable. */
+export async function loadPortraitDataUri(
+  url: string | null | undefined
+): Promise<string | null> {
+  if (!url) return null;
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "MiramichiMemorials/1.0 (share card)" },
+    });
+    if (!res.ok) return null;
+    const ct = res.headers.get("content-type") ?? "";
+    if (!/jpe?g|png/i.test(ct)) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 5_000_000) return null;
+    const mime = /png/i.test(ct) ? "image/png" : "image/jpeg";
+    return `data:${mime};base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export function OgRiver(): ReactElement {
   return (
     <svg

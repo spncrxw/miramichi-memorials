@@ -3,7 +3,7 @@ import type { ObituaryRow } from "@/lib/db";
 import { excerpt, fmtDate, yearRange } from "@/lib/format";
 import { Portrait } from "@/components/Portrait";
 
-export function NoticeCard({ o }: { o: ObituaryRow }) {
+export function NoticeCard({ o, priority = false }: { o: ObituaryRow; priority?: boolean }) {
   const date = fmtDate(o.passing_date) ?? fmtDate(o.source_created_at);
   const years = yearRange(o.birth_date, o.passing_date);
   return (
@@ -16,6 +16,7 @@ export function NoticeCard({ o }: { o: ObituaryRow }) {
           name={o.name}
           imageUrl={o.image_url}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          priority={priority}
         />
       </div>
       <div className="flex grow flex-col gap-1.5 p-4">

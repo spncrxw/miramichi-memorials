@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiverLine } from "@/components/RiverLine";
 import { FloralSpray, GarlandDivider, VioletSprig } from "@/components/Flora";
+import { ShareNotice } from "@/components/ShareNotice";
 import { Portrait } from "@/components/Portrait";
 import { getObituary } from "@/lib/db";
 import { firstParagraphText } from "@/lib/clean";
@@ -92,9 +93,16 @@ export default async function ObituaryPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: articleLd }}
       />
-      <Link href="/" className="eyebrow no-underline hover:underline">
-        ← All notices
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link href="/" className="eyebrow no-underline hover:underline">
+          ← All notices
+        </Link>
+        <ShareNotice
+          title={`Obituary of ${o.name} — Miramichi Memorials`}
+          url={`${siteUrl}/obituary/${o.id}`}
+          variant="compact"
+        />
+      </div>
 
       <div className="flex flex-col gap-8 pt-8 sm:flex-row sm:gap-10">
         <div className="mx-auto w-52 shrink-0 pt-2 sm:mx-0 sm:w-56">
@@ -167,7 +175,12 @@ export default async function ObituaryPage({ params }: Props) {
           <FloralSpray height={150} flip />
         </div>
         <GarlandDivider className="mt-12" />
-        <RiverLine className="mt-6 opacity-70" stroke="var(--bronze)" />
+        <ShareNotice
+          title={`Obituary of ${o.name} — Miramichi Memorials`}
+          url={`${siteUrl}/obituary/${o.id}`}
+          variant="full"
+        />
+        <RiverLine className="mt-8 opacity-70" stroke="var(--bronze)" />
       </div>
 
       <footer className="pt-6 pb-4 text-center">
