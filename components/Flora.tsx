@@ -219,30 +219,102 @@ export function LeapingSalmon({
       <path d="M11 40 C 14 22, 32 8, 47 15 C 53 18, 56.5 23, 57.5 29" />
       {/* belly */}
       <path d="M15.5 43.5 C 19 29, 31 17.5, 44 21.5 C 49.5 23.5, 52.5 27.5, 53 31.5" />
-      {/* head closing toward the water */}
+      {/* head closing toward the water, small kype jaw */}
       <path d="M57.5 29 C 57.8 31.5, 56 32.5, 53 31.5" />
+      <path d="M55.6 30.9 C 54.6 30.2, 53.8 30, 53 30.2" opacity="0.8" strokeWidth="1" />
       <circle cx="54" cy="26.6" r="1" fill="var(--river)" stroke="none" />
-      {/* gill curve */}
-      <path d="M49.5 17.5 C 48.5 20.5, 48.6 23.5, 50 26.5" opacity="0.7" />
+      {/* gill plate */}
+      <path d="M49.5 17.5 C 48.2 20.5, 48.3 23.8, 50 26.8" opacity="0.7" />
+      {/* lateral line following the arc */}
+      <path d="M15 40 C 18.5 27, 30 14.5, 44.5 18.5 C 49 19.8, 52 23, 53.5 26.5" opacity="0.35" strokeWidth="1" />
+      {/* a few salmon spots along the back */}
+      <g fill="var(--river)" stroke="none" opacity="0.5">
+        <circle cx="24" cy="21.5" r="0.75" />
+        <circle cx="30" cy="15.5" r="0.75" />
+        <circle cx="37" cy="12.6" r="0.75" />
+        <circle cx="43.5" cy="13.6" r="0.75" />
+        <circle cx="48.5" cy="17.2" r="0.7" />
+      </g>
       {/* forked tail */}
       <path d="M11 40 C 7.5 38.5, 4.5 38.5, 2 39.5 C 4.8 41.6, 6 44, 6.2 47 C 9 45.6, 12.5 45.3, 15.5 43.5" />
+      <path d="M5.2 41.2 C 7.4 41.6, 9.6 41.9, 11.6 41.8" opacity="0.4" strokeWidth="0.9" />
       {/* dorsal fin on the crest */}
       <path d="M29 10.6 C 30.5 7, 34 5.6, 37 6.4 C 35 8.4, 33.8 10, 33.4 11.6" opacity="0.85" />
       {/* adipose */}
       <path d="M44.5 14 C 45.8 12.8, 47.2 12.6, 48.2 13.1" opacity="0.7" />
-      {/* pectoral fin */}
+      {/* pectoral + ventral fins */}
       <path d="M47 25 C 44.5 27.5, 41.5 28.8, 38.8 28.8" opacity="0.7" />
+      <path d="M36 22.5 C 34.5 24.5, 32.5 25.8, 30.5 26.2" opacity="0.5" strokeWidth="1" />
       {/* droplets trailing off the tail */}
       <path d="M8 34 C 8.8 32.8, 10 32.2, 11 32.4" opacity="0.45" />
       <circle cx="5.5" cy="30" r="0.8" fill="var(--river)" stroke="none" opacity="0.4" />
       <circle cx="12" cy="27" r="0.7" fill="var(--river)" stroke="none" opacity="0.3" />
+      <circle cx="9" cy="23.5" r="0.6" fill="var(--river)" stroke="none" opacity="0.25" />
     </svg>
   );
 }
 
-/** A river guide's canoe, two figures and a rod — as a quiet silhouette. */
+/**
+ * A Miramichi guide's canoe on the pool: the guide astern with his paddle
+ * trailing, the angler forward mid back-cast, the fly line looping behind.
+ */
+export function AnglerCanoeArt() {
+  return (
+    <>
+      {/* fly line: a long open loop trailing behind the caster */}
+      <g stroke="var(--river)" fill="none" strokeWidth="0.9" strokeLinecap="round">
+        <path
+          d="M126 2 C 114 -3.5, 96 -4.5, 80 -1.5 C 66 1.2, 55 5.5, 48 9.5 C 45.5 11, 45.8 13, 48.5 12.6 C 50.5 12.3, 52.5 11.2, 54 9.8"
+          opacity="0.85"
+        />
+      </g>
+      {/* rod, flexed under the cast */}
+      <path
+        d="M106.5 11 C 113.5 8.8, 120.5 5.5, 126 2"
+        stroke="var(--river)"
+        fill="none"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+      />
+
+      <g fill="var(--river)" stroke="none">
+        {/* hull: low sheer, both stems swept up */}
+        <path d="M10 30 C 24 34.5, 48 37.2, 74 37.2 C 100 37.2, 122 34.5, 138 29 C 129 37.5, 116 41.8, 74 42.6 C 38 42.6, 18 38.5, 10 30 Z" />
+        {/* guide, astern: seated, leaning slightly aft */}
+        <path d="M33.5 37 C 32.8 30, 33.6 23.5, 36.6 20 C 37.6 18.9, 39.6 18.9, 40.6 20 C 42.6 23.5, 43 30, 43.6 36.8 Z" />
+        <circle cx="38.8" cy="16.3" r="2.8" />
+        {/* angler, forward: taller on the bow seat, arm into the cast */}
+        <path d="M91.5 36.4 C 91 28.5, 92 21.5, 95.5 17.8 C 96.6 16.6, 98.6 16.7, 99.6 17.9 C 101.6 21.5, 101.8 28.5, 102.3 36.2 Z" />
+        <circle cx="97.8" cy="14" r="2.9" />
+      </g>
+
+      <g stroke="var(--river)" fill="none" strokeLinecap="round">
+        {/* casting arm up to the rod grip */}
+        <path d="M98.5 19.5 C 101.5 17, 104.5 14, 106.5 11" strokeWidth="1.6" />
+        {/* guide's arm to the paddle */}
+        <path d="M40.5 21.5 C 43.5 23.5, 46 25.5, 47.5 27.5" strokeWidth="1.6" />
+        {/* paddle shaft trailing aft into the water */}
+        <path d="M49.5 22 L 41 44" strokeWidth="1.2" />
+      </g>
+      {/* paddle blade entering the water */}
+      <path
+        d="M41.8 42 C 40 45.5, 38.6 48.5, 38.4 51 C 40.9 50.2, 43 48, 44.3 44.6 Z"
+        fill="var(--river)"
+        stroke="none"
+        opacity="0.85"
+      />
+      {/* the canoe's broken reflection */}
+      <g stroke="var(--river)" fill="none" strokeWidth="1" strokeLinecap="round" opacity="0.22">
+        <path d="M30 46.5 C 50 48.5, 90 48.5, 116 46" />
+        <path d="M52 50 C 68 51.2, 88 51, 102 49.6" opacity="0.7" />
+      </g>
+    </>
+  );
+}
+
+/** Standalone version of the canoe scene. */
 export function AnglerCanoe({
-  width = 92,
+  width = 140,
   className = "",
 }: {
   width?: number;
@@ -250,30 +322,14 @@ export function AnglerCanoe({
 }) {
   return (
     <svg
-      viewBox="0 0 92 30"
+      viewBox="0 0 148 56"
       width={width}
-      height={(width * 30) / 92}
+      height={(width * 56) / 148}
       aria-hidden="true"
       className={className}
-      style={{ display: "block" }}
+      style={{ display: "block", overflow: "visible" }}
     >
-      <g fill="var(--river)" stroke="none">
-        {/* hull */}
-        <path d="M6 18 C 20 22.5, 66 22.5, 84 17.5 C 82 21.5, 74 25, 45 25 C 20 25, 9 21.5, 6 18 Z" />
-        {/* stern paddler */}
-        <path d="M64 18 C 63.5 14.5, 64.5 11.5, 67 10.5 C 69.5 11.5, 70 14.5, 69.5 18 Z" />
-        <circle cx="66.8" cy="8.6" r="2.1" />
-        {/* bow angler, mid-cast */}
-        <path d="M27 18 C 26.5 14, 27.5 11, 30 10 C 32.5 11, 33 14, 32.5 18 Z" />
-        <circle cx="29.8" cy="8" r="2.1" />
-      </g>
-      <g stroke="var(--river)" fill="none" strokeWidth="1" strokeLinecap="round">
-        {/* rod and line */}
-        <path d="M31 9 L14 2" />
-        <path d="M14 2 C 10 6, 8 10, 8.5 14" opacity="0.65" />
-        {/* paddle */}
-        <path d="M68 10 L74 19" />
-      </g>
+      <AnglerCanoeArt />
     </svg>
   );
 }
@@ -389,8 +445,8 @@ export function RiverPanorama({ className = "" }: { className?: string }) {
         />
 
         {/* the guide's canoe resting on the pool */}
-        <g transform="translate(300 138)" opacity="0.5">
-          <AnglerCanoeInline />
+        <g transform="translate(280 132) scale(0.92)" opacity="0.62">
+          <AnglerCanoeArt />
         </g>
 
         {/* rise rings where the salmon left the water */}
@@ -431,22 +487,3 @@ export function RiverPanorama({ className = "" }: { className?: string }) {
   );
 }
 
-/** Canoe drawn with absolute coordinates for use inside the panorama SVG. */
-function AnglerCanoeInline() {
-  return (
-    <>
-      <g fill="var(--river)" stroke="none">
-        <path d="M6 18 C 20 22.5, 66 22.5, 84 17.5 C 82 21.5, 74 25, 45 25 C 20 25, 9 21.5, 6 18 Z" />
-        <path d="M64 18 C 63.5 14.5, 64.5 11.5, 67 10.5 C 69.5 11.5, 70 14.5, 69.5 18 Z" />
-        <circle cx="66.8" cy="8.6" r="2.1" />
-        <path d="M27 18 C 26.5 14, 27.5 11, 30 10 C 32.5 11, 33 14, 32.5 18 Z" />
-        <circle cx="29.8" cy="8" r="2.1" />
-      </g>
-      <g stroke="var(--river)" fill="none" strokeWidth="1" strokeLinecap="round">
-        <path d="M31 9 L14 2" />
-        <path d="M14 2 C 10 6, 8 10, 8.5 14" opacity="0.65" />
-        <path d="M68 10 L74 19" />
-      </g>
-    </>
-  );
-}

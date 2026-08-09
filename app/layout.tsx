@@ -58,7 +58,7 @@ export default async function RootLayout({
             <span className="eyebrow eyebrow-bronze rise rise-1 block pb-1">
               Miramichi · New Brunswick
             </span>
-            <CentennialBridge className="mx-auto w-[94%] max-w-lg" />
+            <CentennialBridge className="mx-auto w-[96%] max-w-xl" />
             <h1 className="display rise rise-2 -mt-1 text-4xl sm:text-5xl">
               Miramichi Memorials
             </h1>
