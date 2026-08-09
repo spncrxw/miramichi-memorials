@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiverLine } from "@/components/RiverLine";
+import { SprigDivider } from "@/components/Flora";
 import { Portrait } from "@/components/Portrait";
 import { getObituary } from "@/lib/db";
 import { firstParagraphText } from "@/lib/clean";
@@ -118,7 +119,8 @@ export default async function ObituaryPage({ params }: Props) {
         </div>
       )}
 
-      <RiverLine className="mt-12 opacity-80" stroke="var(--bronze)" />
+      <SprigDivider className="mt-12" />
+      <RiverLine className="mt-6 opacity-70" stroke="var(--bronze)" />
 
       <footer className="pt-6 pb-4 text-center">
         {o.source_url && (

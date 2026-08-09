@@ -4,10 +4,12 @@
   --paper: #f4f6f5;
   --paper-raised: #fdfefd;
   --water: #e3eae9;
+  --dawn: #efeee6;
   --ink: #22343a;
   --ink-soft: #5b6f74;
   --river: #40656c;
   --bronze: #96683b;
+  --violet: #7c6c96;
   --hairline: #cdd8d6;
 
   --font-display: var(--font-news);
@@ -15,17 +17,81 @@
   --font-utility: var(--font-arch);
 }
 
+/* ------------------------------------------------------------------ */
+/* Viewing options (set on <html> by the Display panel)               */
+
+html[data-text="lg"] {
+  font-size: 112%;
+}
+html[data-text="xl"] {
+  font-size: 128%;
+}
+
+html[data-contrast="high"] {
+  --paper: #ffffff;
+  --paper-raised: #ffffff;
+  --water: #dde6e4;
+  --dawn: #f2f1ea;
+  --ink: #101c21;
+  --ink-soft: #2e4249;
+  --river: #26505a;
+  --bronze: #6d4a26;
+  --violet: #554677;
+  --hairline: #8aa0a2;
+}
+html[data-contrast="high"] .portrait-tone img {
+  filter: none;
+}
+html[data-contrast="high"] a {
+  text-decoration-line: underline;
+}
+
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+}
+html[data-motion="reduce"] .river-draw {
+  stroke-dashoffset: 0;
+}
+html[data-motion="reduce"] .rise {
+  opacity: 1;
+  transform: none;
+}
+
+/* ------------------------------------------------------------------ */
+
 html {
   color-scheme: light;
 }
 
 body {
-  background: var(--paper);
+  /* First light: a faint warm wash at the top of every page. */
+  background-color: var(--paper);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dawn) 60%, var(--paper)),
+    var(--paper) 360px
+  );
+  background-repeat: no-repeat;
   color: var(--ink);
   font-family: var(--font-body), Georgia, serif;
   font-size: 1.0625rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+/* A breath of paper grain. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.03;
+  pointer-events: none;
+  z-index: 50;
 }
 
 ::selection {
@@ -41,6 +107,20 @@ a {
   outline: 2px solid var(--river);
   outline-offset: 3px;
   border-radius: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 100;
+}
+.skip-link:focus-visible {
+  left: 0.75rem;
+  background: var(--paper-raised);
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--river);
+  border-radius: 6px;
 }
 
 /* Small-caps utility labels — dates, sources, record metadata */
@@ -74,6 +154,36 @@ a {
   to {
     stroke-dashoffset: 0;
   }
+}
+
+/* Page-load procession: masthead, then thesis, then search, then the rest. */
+.rise {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: rise-in 650ms cubic-bezier(0.25, 0.6, 0.3, 1) forwards;
+}
+.rise-1 { animation-delay: 60ms; }
+.rise-2 { animation-delay: 200ms; }
+.rise-3 { animation-delay: 340ms; }
+.rise-4 { animation-delay: 480ms; }
+.rise-5 { animation-delay: 620ms; }
+
+@keyframes rise-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Scroll-reveal (applied by JS only, below the fold only). */
+.reveal-item {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 500ms ease, transform 500ms ease;
+}
+.reveal-item.in {
+  opacity: 1;
+  transform: none;
 }
 
 /* Obituary reading text */
@@ -161,7 +271,7 @@ a {
   pointer-events: none;
 }
 
-/* Year strip in the archive browser */
+/* Year strip and community links in the archive browser */
 .year-link {
   font-family: var(--font-utility), system-ui, sans-serif;
   font-size: 0.78rem;
@@ -192,5 +302,13 @@ a {
   }
   .river-draw {
     stroke-dashoffset: 0;
+  }
+  .rise {
+    opacity: 1;
+    transform: none;
+  }
+  .reveal-item {
+    opacity: 1;
+    transform: none;
   }
 }

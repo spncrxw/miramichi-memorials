@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { NoticeCard } from "@/components/NoticeCard";
+import { Reveal } from "@/components/Reveal";
+import { VioletSprig } from "@/components/Flora";
 import {
   archiveStats,
   listFuneralHomes,
@@ -56,13 +58,19 @@ export default async function Home({
   return (
     <div>
       {/* The page's one job: find a name. */}
-      <section className="mx-auto max-w-2xl pt-8 pb-8 text-center">
-        <p className="display pb-6 text-lg italic text-[var(--ink-soft)]">
-          Remembering the people of the Miramichi —{" "}
-          {stats.total.toLocaleString("en-CA")} notices
-          {stats.earliestYear ? `, ${stats.earliestYear} to today` : ""}.
+      <section className="mx-auto max-w-2xl pt-6 pb-8 text-center">
+        <div className="rise rise-2 flex justify-center pb-3">
+          <VioletSprig size={44} />
+        </div>
+        <h2 className="display rise rise-2 pb-2 text-2xl italic sm:text-[1.7rem]">
+          Where the river remembers its people.
+        </h2>
+        <p className="rise rise-3 pb-6 text-[0.98rem] text-[var(--ink-soft)]">
+          {stats.total.toLocaleString("en-CA")} notices from Miramichi&rsquo;s
+          funeral homes{stats.earliestYear ? `, ${stats.earliestYear} to today` : ""} —
+          gathered in one place.
         </p>
-        <form action="/" method="get" role="search" className="flex gap-2">
+        <form action="/" method="get" role="search" className="rise rise-3 flex gap-2">
           <label htmlFor="q" className="sr-only">
             Search obituaries by name
           </label>
@@ -84,7 +92,7 @@ export default async function Home({
           </button>
         </form>
 
-        <div className="flex flex-wrap justify-center gap-2 pt-5">
+        <div className="rise rise-4 flex flex-wrap justify-center gap-2 pt-5">
           <FilterChip
             href={pageHref({ q, year: params.year }, 1)}
             active={!home}
@@ -101,13 +109,13 @@ export default async function Home({
         </div>
       </section>
 
-      {/* The archive, browsable by year. */}
+      {/* The archive: browse by year, or by the communities along the river. */}
       {years.length > 1 && (
         <nav
-          aria-label="Browse by year"
-          className="mx-auto max-w-4xl border-y border-[var(--hairline)] py-3 text-center"
+          aria-label="Browse the archive"
+          className="rise rise-5 mx-auto max-w-4xl border-y border-[var(--hairline)] py-3.5 text-center"
         >
-          <span className="eyebrow eyebrow-bronze mr-3">From the archive</span>
+          <span className="eyebrow eyebrow-bronze">From the archive</span>
           <div className="mt-1.5 flex flex-wrap justify-center gap-x-0.5 gap-y-1">
             {year && (
               <Link href={pageHref({ q, home }, 1)} className="year-link">
@@ -125,6 +133,21 @@ export default async function Home({
                 {y.year}
               </Link>
             ))}
+          </div>
+          <div className="mt-2 border-t border-[var(--hairline)]/60 pt-2">
+            <span className="eyebrow mr-1">Communities</span>
+            <div className="mt-1 flex flex-wrap justify-center gap-x-0.5 gap-y-1">
+              {COMMUNITIES.map((c) => (
+                <Link
+                  key={c}
+                  href={`/?q=${encodeURIComponent(c)}`}
+                  aria-current={q === c ? "true" : undefined}
+                  className="year-link"
+                >
+                  {c}
+                </Link>
+              ))}
+            </div>
           </div>
         </nav>
       )}
@@ -158,11 +181,11 @@ export default async function Home({
               <p className="eyebrow hidden sm:block">Updated {lastSync}</p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <Reveal className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {result.rows.map((o) => (
               <NoticeCard key={o.id} o={o} />
             ))}
-          </div>
+          </Reveal>
 
           {lastPage > 1 && (
             <nav
@@ -193,6 +216,21 @@ export default async function Home({
     </div>
   );
 }
+
+/** The settlements along the river the archive serves — a local way in. */
+const COMMUNITIES = [
+  "Chatham",
+  "Newcastle",
+  "Douglastown",
+  "Loggieville",
+  "Nelson",
+  "Renous",
+  "Blackville",
+  "Doaktown",
+  "Rogersville",
+  "Neguac",
+  "Baie-Sainte-Anne",
+];
 
 function FilterChip({
   href,

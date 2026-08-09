@@ -70,6 +70,18 @@ npm run sync:full   # complete re-fetch + full enrichment sweep
 4. `vercel deploy` (or connect the repo). The daily cron in `vercel.json` and
    per-visit refresh keep it current from there.
 
+## Design & accessibility
+
+The look is drawn from the place: a dawn-mist palette, a hand-drawn purple
+violet (New Brunswick's provincial flower), and a closing panorama of the
+river — spruce banks, low mist, lupines, a salmon rising. Notices can be
+browsed by year or by community (Chatham, Newcastle, Loggieville, …).
+
+A **Display** panel (top right) offers larger text, high contrast, and reduced
+motion; choices persist per device and are applied before first paint. All
+motion also respects the system `prefers-reduced-motion` setting, and the site
+works without JavaScript.
+
 ## Notes
 
 - Dates from the feeds are Atlantic-time midnights; they're stored as plain
