@@ -5,6 +5,7 @@ import { RiverLine } from "@/components/RiverLine";
 import { RiverPanorama } from "@/components/Flora";
 import { DisplayOptions } from "@/components/DisplayOptions";
 import { archiveStats } from "@/lib/db";
+import { siteDescription, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -18,20 +19,21 @@ const archivo = Archivo({
   variable: "--font-arch",
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "http://localhost:3000");
-
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
     default: "Miramichi Memorials",
     template: "%s — Miramichi Memorials",
   },
-  description:
-    "Where the river remembers its people — obituaries from the funeral homes of Miramichi, New Brunswick, gathered in one place and kept current.",
+  description: siteDescription,
+  openGraph: {
+    siteName,
+    type: "website",
+    locale: "en_CA",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 /** Re-applies saved viewing options before first paint (no flash). */

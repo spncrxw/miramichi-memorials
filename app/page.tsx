@@ -11,8 +11,21 @@ import {
 import { fmtTimestamp } from "@/lib/format";
 import { lastSyncAt } from "@/lib/sync";
 import { refreshAfterResponse } from "@/lib/refresh";
+import { jsonLd, siteDescription, siteName, siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: {
+    absolute: "Miramichi Memorials — Obituaries from Miramichi, New Brunswick",
+  },
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Miramichi Memorials",
+    description: siteDescription,
+    url: "/",
+  },
+};
 
 interface Search {
   q?: string;
@@ -55,8 +68,25 @@ export default async function Home({
   const lastPage = Math.max(1, Math.ceil(result.total / result.perPage));
   const filtered = Boolean(q || home || year);
 
+  const websiteLd = jsonLd({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: siteName,
+    url: siteUrl,
+    description: siteDescription,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}/?q={query}` },
+      "query-input": "required name=query",
+    },
+  });
+
   return (
     <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: websiteLd }}
+      />
       {/* The page's one job: find a name. */}
       <section className="mx-auto max-w-2xl pt-6 pb-8 text-center">
         <div className="rise rise-2 flex justify-center pb-3">

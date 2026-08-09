@@ -8,6 +8,7 @@ import { getObituary } from "@/lib/db";
 import { firstParagraphText } from "@/lib/clean";
 import { excerpt, fmtDate } from "@/lib/format";
 import { refreshAfterResponse } from "@/lib/refresh";
+import { jsonLd, siteName, siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +20,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const o = await getObituary(id);
   if (!o) return { title: "Notice not found" };
+  const description =
+    excerpt(o.body_text, 160) ?? `Obituary of ${o.name}, ${o.funeral_home}.`;
   return {
-    title: o.name,
-    description:
-      excerpt(o.body_text, 160) ?? `Obituary of ${o.name}, ${o.funeral_home}.`,
+    title: `${o.name} — Obituary`,
+    description,
+    alternates: { canonical: `/obituary/${o.id}` },
+    openGraph: {
+      title: `${o.name} — Obituary`,
+      description,
+      type: "article",
+      url: `/obituary/${o.id}`,
+      publishedTime: o.source_created_at ?? undefined,
+    },
   };
 }
 
@@ -58,8 +68,30 @@ export default async function ObituaryPage({ params }: Props) {
   if (o.visitation) serviceDetails.push({ label: "Visitation", value: o.visitation });
   if (o.resting) serviceDetails.push({ label: "Resting", value: o.resting });
 
+  const articleLd = jsonLd({
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: `Obituary of ${o.name}`,
+    description: excerpt(o.body_text, 160) ?? undefined,
+    datePublished: o.source_created_at ?? undefined,
+    dateModified: o.last_synced_at,
+    mainEntityOfPage: `${siteUrl}/obituary/${o.id}`,
+    image: o.image_url ?? `${siteUrl}/obituary/${o.id}/opengraph-image`,
+    publisher: { "@type": "Organization", name: siteName, url: siteUrl },
+    about: {
+      "@type": "Person",
+      name: o.name,
+      birthDate: o.birth_date ?? undefined,
+      deathDate: o.passing_date ?? undefined,
+    },
+  });
+
   return (
     <article className="mx-auto max-w-3xl pt-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: articleLd }}
+      />
       <Link href="/" className="eyebrow no-underline hover:underline">
         ← All notices
       </Link>

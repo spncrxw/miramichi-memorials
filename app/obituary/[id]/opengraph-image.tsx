@@ -5,6 +5,7 @@ import { loadOgFonts, ogFontsOption, ogPalette, OgRiver, OG_SIZE } from "@/lib/o
 
 export const size = OG_SIZE;
 export const contentType = "image/png";
+export const alt = "Memorial notice card from Miramichi Memorials";
 
 export default async function OgImage({
   params,

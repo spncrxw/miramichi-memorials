@@ -4,6 +4,8 @@ import { loadOgFonts, ogFontsOption, ogPalette, OgRiver, OG_SIZE } from "@/lib/o
 
 export const size = OG_SIZE;
 export const contentType = "image/png";
+export const alt =
+  "Miramichi Memorials — obituaries from Miramichi, New Brunswick";
 
 export default async function OgImage() {
   const [stats, fonts] = await Promise.all([
