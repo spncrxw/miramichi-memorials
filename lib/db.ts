@@ -73,6 +73,10 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_obit_passing ON obituaries(passing_date DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_obit_created ON obituaries(source_created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_obit_home ON obituaries(funeral_home)`,
+  // Matches the listing ORDER BY exactly, so browse pages read a few index
+  // entries instead of sorting every full row.
+  `CREATE INDEX IF NOT EXISTS idx_obit_effective
+     ON obituaries(COALESCE(passing_date, substr(source_created_at, 1, 10)) DESC, name ASC)`,
   `CREATE VIRTUAL TABLE IF NOT EXISTS obituaries_fts USING fts5(
     name, body_text,
     content='obituaries',
@@ -430,10 +434,18 @@ export async function listObituaries(opts: ListOptions = {}): Promise<ListResult
   const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
   const orderBy = `ORDER BY ${EFFECTIVE_DATE} DESC, o.name ASC`;
 
+  // Cards need an excerpt, not the whole obituary — keep the payload light.
+  const cardColumns = `o.id, o.source, o.source_id, o.name, o.funeral_home,
+    o.image_url, NULL AS body_html, substr(o.body_text, 1, 300) AS body_text,
+    o.birth_date, o.passing_date, o.funeral_date, o.funeral_time,
+    o.service_location, o.resting, o.visitation, o.source_url,
+    o.source_created_at, o.enriched_at, o.enrich_status, o.first_seen_at,
+    o.last_synced_at`;
+
   const [totalRow, rows] = await Promise.all([
     one<{ n: number }>(`SELECT COUNT(*) AS n FROM obituaries o ${where}`, args),
     all<ObituaryRow>(
-      `SELECT o.* FROM obituaries o ${where} ${orderBy} LIMIT ? OFFSET ?`,
+      `SELECT ${cardColumns} FROM obituaries o ${where} ${orderBy} LIMIT ? OFFSET ?`,
       [...args, perPage, offset] as InArgs
     ),
   ]);
