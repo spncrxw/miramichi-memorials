@@ -62,6 +62,9 @@ npm run sync:full   # complete re-fetch + full enrichment sweep
 
 ## Deploying to Vercel
 
+Production: **https://miramichi-memorials.vercel.app** (project
+`miramichi-memorials`, database on Turso in `aws-eu-west-1`).
+
 1. Create a database on [Turso](https://turso.tech) (free tier is plenty):
    `turso db create memorials`, then grab the URL and an auth token.
 2. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project.
