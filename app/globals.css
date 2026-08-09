@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f4f6f5;
+  --paper-raised: #fdfefd;
+  --water: #e3eae9;
+  --ink: #22343a;
+  --ink-soft: #5b6f74;
+  --river: #40656c;
+  --bronze: #96683b;
+  --hairline: #cdd8d6;
+
+  --font-display: var(--font-news);
+  --font-body: var(--font-news);
+  --font-utility: var(--font-arch);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), Georgia, serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--water);
+  color: var(--ink);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--river);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Small-caps utility labels — dates, sources, record metadata */
+.eyebrow {
+  font-family: var(--font-utility), system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.eyebrow-bronze {
+  color: var(--bronze);
+}
+
+.display {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* Obituary reading text */
+.prose-obit {
+  font-size: 1.125rem;
+  line-height: 1.75;
+  color: var(--ink);
+}
+.prose-obit p {
+  margin-bottom: 1.1em;
+}
+.prose-obit p:last-child {
+  margin-bottom: 0;
+}
+.prose-obit a {
+  color: var(--river);
+  text-decoration: underline;
+}
+.prose-obit ul,
+.prose-obit ol {
+  margin: 0 0 1.1em 1.4em;
+}
+.prose-obit ul {
+  list-style: disc;
+}
+.prose-obit ol {
+  list-style: decimal;
+}
+.prose-obit blockquote {
+  border-left: 2px solid var(--hairline);
+  padding-left: 1em;
+  font-style: italic;
+  margin-bottom: 1.1em;
+}
+
+.notice-card {
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.notice-card:hover {
+  border-color: var(--river);
+  box-shadow: 0 2px 12px rgba(34, 52, 58, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
