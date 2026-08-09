@@ -1,7 +1,8 @@
 /**
- * Hand-drawn botanical line art in the site's palette. The purple violet is
- * New Brunswick's provincial flower; lupines line every Maritime roadside in
- * June. Stroke-only drawings keep them quiet and engraved-feeling.
+ * Hand-drawn botanical and river line art in the site's palette. The purple
+ * violet is New Brunswick's provincial flower; lupines and ox-eye daisies
+ * line every Maritime roadside in June; the salmon and the guide's canoe
+ * belong to the Miramichi as much as the water does.
  */
 
 function Petal({ angle }: { angle: number }) {
@@ -35,22 +36,18 @@ export function VioletSprig({
       strokeWidth="1.4"
       strokeLinecap="round"
     >
-      {/* main stem */}
       <path d="M40 80 C 41 66, 38 46, 40 33" fill="none" />
-      {/* bloom */}
       <Petal angle={0} />
       <Petal angle={72} />
       <Petal angle={144} />
       <Petal angle={216} />
       <Petal angle={288} />
       <circle cx="40" cy="26" r="2" fill="var(--bronze)" stroke="none" />
-      {/* side bud */}
       <path d="M40 62 C 32 58, 27 52, 26 46" fill="none" />
       <path
         d="M26 46 C 23.5 42.5, 24 37.5, 26.5 36.5 C 29.5 38, 29.5 43, 26 46"
         fill="none"
       />
-      {/* leaf */}
       <path
         d="M41 68 C 50 68, 58 62, 58 54 C 58 50, 54 48, 50.5 50 C 45 53, 42 60, 41 68"
         fill="none"
@@ -60,18 +57,43 @@ export function VioletSprig({
   );
 }
 
-/** A sprig centered between two hairlines — the floral section divider. */
-export function SprigDivider({ className = "" }: { className?: string }) {
+/** An ox-eye daisy on a bending stem. */
+export function Daisy({
+  size = 46,
+  lean = 0,
+  className = "",
+}: {
+  size?: number;
+  lean?: number;
+  className?: string;
+}) {
+  const petals = Array.from({ length: 9 }, (_, i) => i * 40);
   return (
-    <div className={`flex items-center justify-center gap-5 ${className}`} aria-hidden="true">
-      <span className="h-px w-16 bg-[var(--hairline)] sm:w-24" />
-      <VioletSprig size={34} />
-      <span className="h-px w-16 bg-[var(--hairline)] sm:w-24" />
-    </div>
+    <svg
+      viewBox="0 0 60 84"
+      width={size * (60 / 84)}
+      height={size}
+      aria-hidden="true"
+      className={className}
+      style={{ display: "block", transform: lean ? `rotate(${lean}deg)` : undefined }}
+      stroke="var(--bronze)"
+      strokeWidth="1.25"
+      strokeLinecap="round"
+      fill="none"
+    >
+      <path d="M30 82 C 31 66, 29 42, 30 30" />
+      <path d="M30 62 C 36 58, 40 53, 41 48" opacity="0.7" />
+      {petals.map((a) => (
+        <g key={a} transform={`rotate(${a} 30 21)`}>
+          <path d="M30 15.5 C 28.6 11, 28.6 7.5, 30 6 C 31.4 7.5, 31.4 11, 30 15.5" />
+        </g>
+      ))}
+      <circle cx="30" cy="21" r="3.4" fill="var(--bronze)" fillOpacity="0.35" />
+    </svg>
   );
 }
 
-/** Lupine spike used in the panorama foreground. */
+/** Lupine spike. */
 export function Lupine({
   height = 90,
   flip = false,
@@ -81,7 +103,6 @@ export function Lupine({
   flip?: boolean;
   className?: string;
 }) {
-  // Florets alternate sides, larger toward the base, tight at the tip.
   const florets: string[] = [];
   for (let i = 0; i < 11; i++) {
     const y = 12 + i * 5.6;
@@ -104,12 +125,10 @@ export function Lupine({
       strokeWidth="1.5"
       strokeLinecap="round"
     >
-      {/* stem */}
       <path d="M22 108 C 22 88, 21.4 46, 22 8" fill="none" />
       {florets.map((d, i) => (
         <path key={i} d={d} fill="var(--violet)" fillOpacity="0.42" />
       ))}
-      {/* palmate leaves */}
       <g fill="none">
         <path d="M22 94 C 15 90, 9 89, 4 91" />
         <path d="M22 94 C 17 87, 13 84, 9 83" />
@@ -121,11 +140,147 @@ export function Lupine({
   );
 }
 
-/** A spruce-forest silhouette across the full width, built from irregular
- * conifer spikes. Deterministic — same ridge every render. */
+/** A gathered wildflower spray — lupine, violet, daisy, river grasses. */
+export function FloralSpray({
+  height = 190,
+  flip = false,
+  className = "",
+}: {
+  height?: number;
+  flip?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex items-end ${className}`}
+      style={{ transform: flip ? "scaleX(-1)" : undefined, height }}
+    >
+      <svg
+        viewBox="0 0 30 60"
+        height={height * 0.42}
+        width={(height * 0.42) / 2}
+        stroke="var(--river)"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+        fill="none"
+        opacity="0.6"
+        style={{ display: "block", marginRight: -6 }}
+      >
+        <path d="M15 58 C 13 40, 8 24, 3 12" />
+        <path d="M15 58 C 16 38, 18 22, 24 8" />
+        <path d="M15 58 C 15 42, 14 30, 13 20" />
+      </svg>
+      <Lupine height={height * 0.85} />
+      <Daisy size={height * 0.38} lean={-7} className="-ml-2" />
+      <VioletSprig size={height * 0.34} className="-ml-1.5" />
+    </div>
+  );
+}
+
+/** A garland divider: daisy — violet — daisy between hairlines. */
+export function GarlandDivider({ className = "" }: { className?: string }) {
+  return (
+    <div
+      className={`flex items-end justify-center gap-4 ${className}`}
+      aria-hidden="true"
+    >
+      <span className="mb-3 h-px w-12 bg-[var(--hairline)] sm:w-20" />
+      <Daisy size={30} lean={-8} />
+      <VioletSprig size={38} />
+      <Daisy size={30} lean={8} />
+      <span className="mb-3 h-px w-12 bg-[var(--hairline)] sm:w-20" />
+    </div>
+  );
+}
+
+/** An Atlantic salmon mid-leap — the classic arched curve, head re-entering. */
+export function LeapingSalmon({
+  width = 72,
+  className = "",
+}: {
+  width?: number;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 70 52"
+      width={width}
+      height={(width * 52) / 70}
+      aria-hidden="true"
+      className={className}
+      style={{ display: "block" }}
+      stroke="var(--river)"
+      strokeWidth="1.35"
+      strokeLinecap="round"
+      fill="none"
+    >
+      {/* back: tail low at left, arcing up and over */}
+      <path d="M11 40 C 14 22, 32 8, 47 15 C 53 18, 56.5 23, 57.5 29" />
+      {/* belly */}
+      <path d="M15.5 43.5 C 19 29, 31 17.5, 44 21.5 C 49.5 23.5, 52.5 27.5, 53 31.5" />
+      {/* head closing toward the water */}
+      <path d="M57.5 29 C 57.8 31.5, 56 32.5, 53 31.5" />
+      <circle cx="54" cy="26.6" r="1" fill="var(--river)" stroke="none" />
+      {/* gill curve */}
+      <path d="M49.5 17.5 C 48.5 20.5, 48.6 23.5, 50 26.5" opacity="0.7" />
+      {/* forked tail */}
+      <path d="M11 40 C 7.5 38.5, 4.5 38.5, 2 39.5 C 4.8 41.6, 6 44, 6.2 47 C 9 45.6, 12.5 45.3, 15.5 43.5" />
+      {/* dorsal fin on the crest */}
+      <path d="M29 10.6 C 30.5 7, 34 5.6, 37 6.4 C 35 8.4, 33.8 10, 33.4 11.6" opacity="0.85" />
+      {/* adipose */}
+      <path d="M44.5 14 C 45.8 12.8, 47.2 12.6, 48.2 13.1" opacity="0.7" />
+      {/* pectoral fin */}
+      <path d="M47 25 C 44.5 27.5, 41.5 28.8, 38.8 28.8" opacity="0.7" />
+      {/* droplets trailing off the tail */}
+      <path d="M8 34 C 8.8 32.8, 10 32.2, 11 32.4" opacity="0.45" />
+      <circle cx="5.5" cy="30" r="0.8" fill="var(--river)" stroke="none" opacity="0.4" />
+      <circle cx="12" cy="27" r="0.7" fill="var(--river)" stroke="none" opacity="0.3" />
+    </svg>
+  );
+}
+
+/** A river guide's canoe, two figures and a rod — as a quiet silhouette. */
+export function AnglerCanoe({
+  width = 92,
+  className = "",
+}: {
+  width?: number;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 92 30"
+      width={width}
+      height={(width * 30) / 92}
+      aria-hidden="true"
+      className={className}
+      style={{ display: "block" }}
+    >
+      <g fill="var(--river)" stroke="none">
+        {/* hull */}
+        <path d="M6 18 C 20 22.5, 66 22.5, 84 17.5 C 82 21.5, 74 25, 45 25 C 20 25, 9 21.5, 6 18 Z" />
+        {/* stern paddler */}
+        <path d="M64 18 C 63.5 14.5, 64.5 11.5, 67 10.5 C 69.5 11.5, 70 14.5, 69.5 18 Z" />
+        <circle cx="66.8" cy="8.6" r="2.1" />
+        {/* bow angler, mid-cast */}
+        <path d="M27 18 C 26.5 14, 27.5 11, 30 10 C 32.5 11, 33 14, 32.5 18 Z" />
+        <circle cx="29.8" cy="8" r="2.1" />
+      </g>
+      <g stroke="var(--river)" fill="none" strokeWidth="1" strokeLinecap="round">
+        {/* rod and line */}
+        <path d="M31 9 L14 2" />
+        <path d="M14 2 C 10 6, 8 10, 8.5 14" opacity="0.65" />
+        {/* paddle */}
+        <path d="M68 10 L74 19" />
+      </g>
+    </svg>
+  );
+}
+
+/** Soft-edged spruce silhouette: overlapping trees, rounded by their stroke. */
 function spruceRidge(baseY: number, amp: number, phase: number): string {
   const S = [0.62, 0.95, 0.4, 0.78, 0.55, 1, 0.35, 0.7, 0.88, 0.48, 0.8, 0.3, 0.92, 0.58, 0.72, 0.42];
-  // Overlapping triangles union into a forest silhouette (nonzero fill).
   let x = -30;
   let i = phase;
   let d = "";
@@ -136,14 +291,14 @@ function spruceRidge(baseY: number, amp: number, phase: number): string {
     x += w * 0.48;
     i++;
   }
-  // ground band under the trees
   d += `M-30 ${baseY - 1} L1460 ${baseY - 1} L1460 220 L-30 220 Z`;
   return d;
 }
 
 /**
- * The signature scene: the Miramichi at first light — layered spruce banks,
- * the slow water, a salmon rising, lupines on the near shore.
+ * The signature scene: the Miramichi at first light — soft spruce banks, low
+ * mist drifting, a guide's canoe on the pool, a salmon leaping, lupines and
+ * violets on the near shore.
  */
 export function RiverPanorama({ className = "" }: { className?: string }) {
   return (
@@ -166,18 +321,53 @@ export function RiverPanorama({ className = "" }: { className?: string }) {
             <stop offset="0" stopColor="var(--paper)" stopOpacity="0" />
             <stop offset="1" stopColor="var(--paper)" stopOpacity="0.85" />
           </linearGradient>
+          <filter id="mm-soft-far" x="-5%" y="-40%" width="110%" height="180%">
+            <feGaussianBlur stdDeviation="2.2" />
+          </filter>
+          <filter id="mm-soft-mid" x="-5%" y="-40%" width="110%" height="180%">
+            <feGaussianBlur stdDeviation="1.4" />
+          </filter>
+          <filter id="mm-soft-near" x="-5%" y="-40%" width="110%" height="180%">
+            <feGaussianBlur stdDeviation="0.7" />
+          </filter>
         </defs>
 
         {/* dawn wash */}
         <rect x="0" y="0" width="1440" height="220" fill="url(#mm-sky)" />
 
-        {/* spruce banks, far to near */}
-        <path d={spruceRidge(138, 52, 2)} fill="var(--river)" opacity="0.14" />
-        <path d={spruceRidge(144, 68, 9)} fill="var(--river)" opacity="0.24" />
-        <path d={spruceRidge(148, 86, 13)} fill="var(--river)" opacity="0.36" />
+        {/* spruce banks, far to near — blurred into the morning air */}
+        <path
+          d={spruceRidge(138, 50, 2)}
+          fill="var(--river)"
+          stroke="var(--river)"
+          strokeWidth="4"
+          strokeLinejoin="round"
+          opacity="0.13"
+          filter="url(#mm-soft-far)"
+        />
+        <path
+          d={spruceRidge(144, 64, 9)}
+          fill="var(--river)"
+          stroke="var(--river)"
+          strokeWidth="4"
+          strokeLinejoin="round"
+          opacity="0.22"
+          filter="url(#mm-soft-mid)"
+        />
+        <path
+          d={spruceRidge(148, 82, 13)}
+          fill="var(--river)"
+          stroke="var(--river)"
+          strokeWidth="4"
+          strokeLinejoin="round"
+          opacity="0.32"
+          filter="url(#mm-soft-near)"
+        />
 
-        {/* mist lying low on the water line */}
-        <rect x="0" y="118" width="1440" height="30" fill="url(#mm-mist)" />
+        {/* mist lying low on the water line, drifting very slowly */}
+        <g className="mist-drift">
+          <rect x="-80" y="112" width="1600" height="36" fill="url(#mm-mist)" />
+        </g>
 
         {/* the water */}
         <rect x="0" y="146" width="1440" height="74" fill="url(#mm-water)" />
@@ -198,24 +388,65 @@ export function RiverPanorama({ className = "" }: { className?: string }) {
           opacity="0.28"
         />
 
-        {/* a salmon rising, just a ripple */}
-        <g stroke="var(--river)" fill="none" strokeWidth="1.2" opacity="0.5">
-          <ellipse cx="1084" cy="172" rx="16" ry="3.6" />
-          <ellipse cx="1084" cy="172" rx="7" ry="1.8" opacity="0.8" />
-          <path d="M1076 166 C 1080 162.5, 1088 162.5, 1092 166" opacity="0.7" />
+        {/* the guide's canoe resting on the pool */}
+        <g transform="translate(300 138)" opacity="0.5">
+          <AnglerCanoeInline />
+        </g>
+
+        {/* rise rings where the salmon left the water */}
+        <g stroke="var(--river)" fill="none" strokeWidth="1.2" className="rise-rings">
+          <ellipse cx="1064" cy="172" rx="16" ry="3.6" opacity="0.45" />
+          <ellipse cx="1064" cy="172" rx="7" ry="1.8" opacity="0.6" />
         </g>
       </svg>
 
-      {/* lupines on the near bank */}
+      {/* the salmon, clear of the water above its rise rings */}
+      <div className="pointer-events-none absolute right-[24%] bottom-[40px] opacity-75 sm:bottom-[52px]">
+        <LeapingSalmon width={64} />
+      </div>
+
+      {/* wildflowers on the near bank */}
       <div className="pointer-events-none absolute bottom-0 left-[3%] flex items-end gap-0.5 opacity-90">
+        <Daisy size={40} lean={-6} />
         <Lupine height={84} />
         <Lupine height={118} flip />
         <Lupine height={68} />
+        <VioletSprig size={40} className="-ml-1" />
+      </div>
+      <div className="pointer-events-none absolute left-[30%] bottom-0 hidden items-end opacity-70 md:flex">
+        <Daisy size={34} lean={5} />
+        <VioletSprig size={34} className="-ml-1.5" />
+      </div>
+      <div className="pointer-events-none absolute right-[38%] bottom-0 hidden items-end opacity-70 lg:flex">
+        <VioletSprig size={30} />
+        <Daisy size={38} lean={-7} className="-ml-1.5" />
       </div>
       <div className="pointer-events-none absolute right-[4%] bottom-0 hidden items-end gap-0.5 opacity-90 sm:flex">
+        <Daisy size={42} lean={7} />
         <Lupine height={74} flip />
         <Lupine height={104} />
+        <VioletSprig size={36} className="-ml-1" />
       </div>
     </div>
+  );
+}
+
+/** Canoe drawn with absolute coordinates for use inside the panorama SVG. */
+function AnglerCanoeInline() {
+  return (
+    <>
+      <g fill="var(--river)" stroke="none">
+        <path d="M6 18 C 20 22.5, 66 22.5, 84 17.5 C 82 21.5, 74 25, 45 25 C 20 25, 9 21.5, 6 18 Z" />
+        <path d="M64 18 C 63.5 14.5, 64.5 11.5, 67 10.5 C 69.5 11.5, 70 14.5, 69.5 18 Z" />
+        <circle cx="66.8" cy="8.6" r="2.1" />
+        <path d="M27 18 C 26.5 14, 27.5 11, 30 10 C 32.5 11, 33 14, 32.5 18 Z" />
+        <circle cx="29.8" cy="8" r="2.1" />
+      </g>
+      <g stroke="var(--river)" fill="none" strokeWidth="1" strokeLinecap="round">
+        <path d="M31 9 L14 2" />
+        <path d="M14 2 C 10 6, 8 10, 8.5 14" opacity="0.65" />
+        <path d="M68 10 L74 19" />
+      </g>
+    </>
   );
 }

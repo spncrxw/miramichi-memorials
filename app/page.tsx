@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NoticeCard } from "@/components/NoticeCard";
 import { Reveal } from "@/components/Reveal";
-import { VioletSprig } from "@/components/Flora";
+import { FloralSpray, VioletSprig } from "@/components/Flora";
 import {
   archiveStats,
   listFuneralHomes,
@@ -87,8 +87,14 @@ export default async function Home({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: websiteLd }}
       />
-      {/* The page's one job: find a name. */}
-      <section className="mx-auto max-w-2xl pt-6 pb-8 text-center">
+      {/* The page's one job: find a name — wildflowers on either bank. */}
+      <section className="relative mx-auto max-w-2xl pt-6 pb-8 text-center">
+        <div className="rise rise-4 pointer-events-none absolute -left-44 bottom-2 hidden opacity-80 lg:block">
+          <FloralSpray height={185} />
+        </div>
+        <div className="rise rise-4 pointer-events-none absolute -right-44 bottom-2 hidden opacity-80 lg:block">
+          <FloralSpray height={185} flip />
+        </div>
         <div className="rise rise-2 flex justify-center pb-3">
           <VioletSprig size={44} />
         </div>

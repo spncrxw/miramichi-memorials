@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Newsreader } from "next/font/google";
 import Link from "next/link";
-import { RiverLine } from "@/components/RiverLine";
+import { CentennialBridge } from "@/components/Bridge";
 import { RiverPanorama } from "@/components/Flora";
 import { DisplayOptions } from "@/components/DisplayOptions";
 import { archiveStats } from "@/lib/db";
@@ -52,17 +52,17 @@ export default async function RootLayout({
           Skip to notices
         </a>
 
-        <header className="relative mx-auto w-full max-w-6xl px-5 pt-10 pb-2 text-center">
+        <header className="relative mx-auto w-full max-w-6xl px-5 pt-16 pb-2 text-center sm:pt-10">
           <DisplayOptions />
-          <Link href="/" className="inline-block no-underline">
-            <span className="eyebrow eyebrow-bronze rise rise-1 block pb-2">
+          <Link href="/" className="inline-block w-full max-w-xl no-underline">
+            <span className="eyebrow eyebrow-bronze rise rise-1 block pb-1">
               Miramichi · New Brunswick
             </span>
-            <h1 className="display rise rise-1 text-4xl sm:text-5xl">
+            <CentennialBridge className="mx-auto w-[94%] max-w-lg" />
+            <h1 className="display rise rise-2 -mt-1 text-4xl sm:text-5xl">
               Miramichi Memorials
             </h1>
           </Link>
-          <RiverLine className="mx-auto mt-5 max-w-2xl" animate />
         </header>
 
         <main id="notices" className="mx-auto w-full max-w-6xl grow px-5 pb-16">

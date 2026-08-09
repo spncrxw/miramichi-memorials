@@ -53,12 +53,17 @@ html[data-motion="reduce"] *::after {
   animation-delay: 0ms !important;
   transition-duration: 0.01ms !important;
 }
-html[data-motion="reduce"] .river-draw {
+html[data-motion="reduce"] .river-draw,
+html[data-motion="reduce"] .bridge-draw {
   stroke-dashoffset: 0;
 }
 html[data-motion="reduce"] .rise {
   opacity: 1;
   transform: none;
+}
+html[data-motion="reduce"] .mist-drift,
+html[data-motion="reduce"] .rise-rings {
+  animation: none !important;
 }
 
 /* ------------------------------------------------------------------ */
@@ -153,6 +158,52 @@ a {
 @keyframes river-flow {
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+/* The Centennial Bridge draws itself, stroke by stroke (pathLength=1). */
+.bridge-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: bridge-draw 1000ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes bridge-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Morning mist drifts almost imperceptibly along the water. */
+.mist-drift {
+  animation: mist-drift 60s ease-in-out infinite alternate;
+}
+@keyframes mist-drift {
+  from {
+    transform: translateX(-50px);
+  }
+  to {
+    transform: translateX(50px);
+  }
+}
+
+/* Rise rings spread where the salmon left the pool. */
+.rise-rings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rise-rings 7s ease-out infinite;
+}
+@keyframes rise-rings {
+  0% {
+    opacity: 0.15;
+    transform: scale(0.55);
+  }
+  45% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
   }
 }
 
@@ -300,7 +351,8 @@ a {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
-  .river-draw {
+  .river-draw,
+  .bridge-draw {
     stroke-dashoffset: 0;
   }
   .rise {
@@ -310,5 +362,9 @@ a {
   .reveal-item {
     opacity: 1;
     transform: none;
+  }
+  .mist-drift,
+  .rise-rings {
+    animation: none !important;
   }
 }
