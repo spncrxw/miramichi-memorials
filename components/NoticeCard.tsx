@@ -1,16 +1,17 @@
 import Link from "next/link";
 import type { ObituaryRow } from "@/lib/db";
-import { excerpt, fmtDate } from "@/lib/format";
+import { excerpt, fmtDate, yearRange } from "@/lib/format";
 import { Portrait } from "@/components/Portrait";
 
 export function NoticeCard({ o }: { o: ObituaryRow }) {
   const date = fmtDate(o.passing_date) ?? fmtDate(o.source_created_at);
+  const years = yearRange(o.birth_date, o.passing_date);
   return (
     <Link
       href={`/obituary/${o.id}`}
       className="notice-card flex flex-col overflow-hidden no-underline"
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden border-b border-[var(--hairline)]">
+      <div className="portrait-tone relative aspect-[4/5] w-full overflow-hidden border-b border-[var(--hairline)]">
         <Portrait
           name={o.name}
           imageUrl={o.image_url}
@@ -19,7 +20,14 @@ export function NoticeCard({ o }: { o: ObituaryRow }) {
       </div>
       <div className="flex grow flex-col gap-1.5 p-4">
         {date && <span className="eyebrow">{date}</span>}
-        <h3 className="display text-xl leading-snug">{o.name}</h3>
+        <h3 className="display text-xl leading-snug">
+          {o.name}
+          {years && (
+            <span className="display block pt-0.5 text-[0.95rem] italic text-[var(--ink-soft)]">
+              {years}
+            </span>
+          )}
+        </h3>
         {o.body_text && (
           <p className="text-[0.95rem] leading-normal text-[var(--ink-soft)]">
             {excerpt(o.body_text, 110)}

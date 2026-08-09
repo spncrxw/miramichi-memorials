@@ -6,14 +6,13 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   return NextResponse.json({
-    obituaries: countObituaries(),
-    lastSyncAt: lastSyncAt(),
+    obituaries: await countObituaries(),
+    lastSyncAt: await lastSyncAt(),
     syncRunning: isSyncRunning(),
   });
 }
 
-/** Manually trigger a refresh (the background scheduler also runs one every
- * 30 minutes). */
+/** Manually trigger a refresh (page views and the cron also keep it fresh). */
 export async function POST() {
   const result = await runSync();
   return NextResponse.json(result);

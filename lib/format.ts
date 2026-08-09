@@ -17,6 +17,17 @@ export function excerpt(text: string | null | undefined, max = 150): string | nu
   return `${cut.slice(0, lastSpace > 60 ? lastSpace : max)}…`;
 }
 
+/** "1955-07-29", "2026-08-06" → "1955 – 2026" (null unless both years known). */
+export function yearRange(
+  birth: string | null | undefined,
+  passing: string | null | undefined
+): string | null {
+  const by = birth?.slice(0, 4);
+  const py = passing?.slice(0, 4);
+  if (!by || !py) return null;
+  return `${by} – ${py}`;
+}
+
 export function initials(name: string): string {
   const parts = name.split(/\s+/).filter((p) => /^[A-Za-zÀ-ÿ]/.test(p));
   const first = parts[0]?.[0] ?? "";

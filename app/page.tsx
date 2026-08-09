@@ -1,14 +1,21 @@
 import Link from "next/link";
 import { NoticeCard } from "@/components/NoticeCard";
-import { countObituaries, listFuneralHomes, listObituaries } from "@/lib/db";
+import {
+  archiveStats,
+  listFuneralHomes,
+  listObituaries,
+  listYears,
+} from "@/lib/db";
 import { fmtTimestamp } from "@/lib/format";
 import { lastSyncAt } from "@/lib/sync";
+import { refreshAfterResponse } from "@/lib/refresh";
 
 export const dynamic = "force-dynamic";
 
 interface Search {
   q?: string;
   home?: string;
+  year?: string;
   page?: string;
 }
 
@@ -16,6 +23,7 @@ function pageHref(params: Search, page: number): string {
   const sp = new URLSearchParams();
   if (params.q) sp.set("q", params.q);
   if (params.home) sp.set("home", params.home);
+  if (params.year) sp.set("year", params.year);
   if (page > 1) sp.set("page", String(page));
   const s = sp.toString();
   return s ? `/?${s}` : "/";
@@ -26,24 +34,33 @@ export default async function Home({
 }: {
   searchParams: Promise<Search>;
 }) {
+  refreshAfterResponse();
+
   const params = await searchParams;
   const q = params.q?.trim() || undefined;
   const home = params.home?.trim() || undefined;
+  const year = /^\d{4}$/.test(params.year ?? "") ? Number(params.year) : undefined;
   const page = Math.max(1, Number(params.page) || 1);
 
-  const total = countObituaries();
-  const result = listObituaries({ q, home, page, perPage: 24 });
-  const homes = listFuneralHomes();
-  const lastSync = fmtTimestamp(lastSyncAt());
+  const [stats, result, homes, years, lastSyncIso] = await Promise.all([
+    archiveStats(),
+    listObituaries({ q, home, year, page, perPage: 24 }),
+    listFuneralHomes(),
+    listYears(),
+    lastSyncAt(),
+  ]);
+  const lastSync = fmtTimestamp(lastSyncIso);
   const lastPage = Math.max(1, Math.ceil(result.total / result.perPage));
+  const filtered = Boolean(q || home || year);
 
   return (
     <div>
       {/* The page's one job: find a name. */}
-      <section className="mx-auto max-w-2xl pt-8 pb-10 text-center">
+      <section className="mx-auto max-w-2xl pt-8 pb-8 text-center">
         <p className="display pb-6 text-lg italic text-[var(--ink-soft)]">
           Remembering the people of the Miramichi —{" "}
-          {total.toLocaleString("en-CA")} notices, past and present.
+          {stats.total.toLocaleString("en-CA")} notices
+          {stats.earliestYear ? `, ${stats.earliestYear} to today` : ""}.
         </p>
         <form action="/" method="get" role="search" className="flex gap-2">
           <label htmlFor="q" className="sr-only">
@@ -68,11 +85,15 @@ export default async function Home({
         </form>
 
         <div className="flex flex-wrap justify-center gap-2 pt-5">
-          <FilterChip href={pageHref({ q }, 1)} active={!home} label="All homes" />
+          <FilterChip
+            href={pageHref({ q, year: params.year }, 1)}
+            active={!home}
+            label="All homes"
+          />
           {homes.map((h) => (
             <FilterChip
               key={h.funeral_home}
-              href={pageHref({ q, home: h.funeral_home }, 1)}
+              href={pageHref({ q, home: h.funeral_home, year: params.year }, 1)}
               active={home === h.funeral_home}
               label={h.funeral_home.replace(/ (Ltd\.|& Crematorium)$/, "")}
             />
@@ -80,7 +101,35 @@ export default async function Home({
         </div>
       </section>
 
-      {total === 0 ? (
+      {/* The archive, browsable by year. */}
+      {years.length > 1 && (
+        <nav
+          aria-label="Browse by year"
+          className="mx-auto max-w-4xl border-y border-[var(--hairline)] py-3 text-center"
+        >
+          <span className="eyebrow eyebrow-bronze mr-3">From the archive</span>
+          <div className="mt-1.5 flex flex-wrap justify-center gap-x-0.5 gap-y-1">
+            {year && (
+              <Link href={pageHref({ q, home }, 1)} className="year-link">
+                All years
+              </Link>
+            )}
+            {years.map((y) => (
+              <Link
+                key={y.year}
+                href={pageHref({ q, home, year: y.year }, 1)}
+                aria-current={year === Number(y.year) ? "true" : undefined}
+                className="year-link"
+                title={`${y.n.toLocaleString("en-CA")} notices`}
+              >
+                {y.year}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      )}
+
+      {stats.total === 0 ? (
         <div className="py-20 text-center">
           <p className="display text-2xl italic">The archive is being gathered.</p>
           <p className="pt-3 text-[var(--ink-soft)]">
@@ -99,10 +148,10 @@ export default async function Home({
         </div>
       ) : (
         <>
-          <div className="flex items-baseline justify-between pb-4">
+          <div className="flex items-baseline justify-between pt-8 pb-4">
             <p className="eyebrow">
-              {q || home
-                ? `${result.total.toLocaleString("en-CA")} notice${result.total === 1 ? "" : "s"} found`
+              {filtered
+                ? `${result.total.toLocaleString("en-CA")} notice${result.total === 1 ? "" : "s"}${year ? ` from ${year}` : " found"}`
                 : "Recent notices"}
             </p>
             {lastSync && (

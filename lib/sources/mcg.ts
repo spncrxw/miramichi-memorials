@@ -1,5 +1,6 @@
 import { cleanBodyHtml, cleanField, htmlToText, toLocalDate } from "@/lib/clean";
 import type { UpsertObituary } from "@/lib/db";
+import { fetchWithRetry } from "@/lib/fetch";
 
 /**
  * MCG Media (mcgmedia.net) powers the obituary listings for the Miramichi
@@ -10,9 +11,10 @@ const API = "https://api.mcgmedia.net/funerals";
 const IMAGE_BASE = "https://images.cwportals.com/funerals/";
 const PAGE_SIZE = 50; // server-enforced maximum
 
-/** Miramichi funeral homes on the MCG platform. */
+/** Miramichi funeral homes we ingest from the MCG platform. (Northumberland
+ * is also on MCG, but its own Tukios feed carries full text, so it has its
+ * own source module.) */
 export const MCG_CUSTOMERS: Record<number, { name: string; url: string }> = {
-  358: { name: "Northumberland Funeral Home", url: "https://www.northumberlandfh.com/obituaries" },
   1487: { name: "Adams Funeral Home Ltd.", url: "https://www.adamsfh.ca/listings" },
   16630: { name: "Jardine Funeral Home & Crematorium", url: "https://miramichifunerals.ca/obituaries/" },
 };
@@ -58,7 +60,7 @@ async function fetchPage(skip: number): Promise<McgPage> {
   params.set("$skip", String(skip));
   params.set("$sort[createdAt]", "-1");
 
-  const res = await fetch(`${API}?${params}`, {
+  const res = await fetchWithRetry(`${API}?${params}`, {
     headers: {
       Accept: "application/json",
       "User-Agent": "MiramichiMemorials/1.0 (community obituary archive)",
@@ -102,6 +104,7 @@ function mapRecord(f: McgFuneral): McgRecord {
       image_url: f.image ? `${IMAGE_BASE}${f.image}` : null,
       body_html: bodyHtml,
       body_text: htmlToText(bodyHtml),
+      birth_date: null,
       passing_date: toLocalDate(f.passingDate),
       funeral_date: toLocalDate(f.funeralDate),
       funeral_time: cleanField(f.funeralTime),

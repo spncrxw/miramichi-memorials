@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { RiverLine } from "@/components/RiverLine";
 import { Portrait } from "@/components/Portrait";
 import { getObituary } from "@/lib/db";
+import { firstParagraphText } from "@/lib/clean";
 import { excerpt, fmtDate } from "@/lib/format";
+import { refreshAfterResponse } from "@/lib/refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +16,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const o = getObituary(id);
+  const o = await getObituary(id);
   if (!o) return { title: "Notice not found" };
   return {
     title: o.name,
@@ -24,13 +26,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ObituaryPage({ params }: Props) {
+  refreshAfterResponse();
+
   const { id } = await params;
-  const o = getObituary(id);
+  const o = await getObituary(id);
   if (!o) notFound();
 
+  const born = fmtDate(o.birth_date);
   const passing = fmtDate(o.passing_date);
   const funeral = fmtDate(o.funeral_date);
   const posted = fmtDate(o.source_created_at);
+
+  const lifeLine =
+    born && passing
+      ? `${born} — ${passing}`
+      : passing
+        ? `Passed ${passing}`
+        : posted
+          ? `Notice posted ${posted}`
+          : null;
 
   const serviceDetails: { label: string; value: string }[] = [];
   if (o.service_location)
@@ -49,29 +63,26 @@ export default async function ObituaryPage({ params }: Props) {
         ← All notices
       </Link>
 
-      <div className="flex flex-col gap-8 pt-8 sm:flex-row">
-        <div className="mx-auto w-56 shrink-0 sm:mx-0 sm:w-60">
-          <div className="notice-card relative aspect-[4/5] overflow-hidden">
-            <Portrait
-              name={o.name}
-              imageUrl={o.image_url}
-              sizes="(max-width: 640px) 224px, 240px"
-              priority
-            />
+      <div className="flex flex-col gap-8 pt-8 sm:flex-row sm:gap-10">
+        <div className="mx-auto w-52 shrink-0 pt-2 sm:mx-0 sm:w-56">
+          <div className="portrait-frame">
+            <div className="portrait-tone notice-card relative aspect-[4/5] overflow-hidden">
+              <Portrait
+                name={o.name}
+                imageUrl={o.image_url}
+                sizes="(max-width: 640px) 208px, 224px"
+                priority
+              />
+            </div>
           </div>
         </div>
 
         <header className="grow text-center sm:pt-2 sm:text-left">
           <p className="eyebrow eyebrow-bronze pb-3">{o.funeral_home}</p>
           <h1 className="display text-4xl leading-tight sm:text-5xl">{o.name}</h1>
-          {passing && (
+          {lifeLine && (
             <p className="display pt-4 text-xl italic text-[var(--ink-soft)]">
-              Passed {passing}
-            </p>
-          )}
-          {!passing && posted && (
-            <p className="display pt-4 text-xl italic text-[var(--ink-soft)]">
-              Notice posted {posted}
+              {lifeLine}
             </p>
           )}
 
@@ -93,13 +104,18 @@ export default async function ObituaryPage({ params }: Props) {
 
       {o.body_html ? (
         <div
-          className="prose-obit pt-10"
+          // The drop cap only suits a proper opening paragraph, not short
+          // "In Loving Memory of…" headline lines.
+          className={`prose-obit pt-10 ${firstParagraphText(o.body_html).length > 80 ? "drop-cap" : ""}`}
           dangerouslySetInnerHTML={{ __html: o.body_html }}
         />
       ) : (
-        <p className="prose-obit pt-10 italic text-[var(--ink-soft)]">
-          The full notice is available on the funeral home&rsquo;s website.
-        </p>
+        <div className="pt-10 text-center">
+          <p className="prose-obit italic text-[var(--ink-soft)]">
+            The family shared this notice as an announcement. The full obituary,
+            if one was published, is on the funeral home&rsquo;s website.
+          </p>
+        </div>
       )}
 
       <RiverLine className="mt-12 opacity-80" stroke="var(--bronze)" />

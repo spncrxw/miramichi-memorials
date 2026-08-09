@@ -63,6 +63,19 @@ a {
   letter-spacing: -0.01em;
 }
 
+/* The signature river line draws itself on page load. */
+.river-draw {
+  stroke-dasharray: 1260;
+  stroke-dashoffset: 1260;
+  animation: river-flow 2000ms cubic-bezier(0.4, 0, 0.2, 1) 150ms forwards;
+}
+
+@keyframes river-flow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Obituary reading text */
 .prose-obit {
   font-size: 1.125rem;
@@ -78,6 +91,7 @@ a {
 .prose-obit a {
   color: var(--river);
   text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 .prose-obit ul,
 .prose-obit ol {
@@ -96,15 +110,76 @@ a {
   margin-bottom: 1.1em;
 }
 
+/* A restrained newspaper drop cap on the opening paragraph. */
+.prose-obit.drop-cap > p:first-of-type::first-letter {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 500;
+  font-size: 3.05em;
+  line-height: 0.82;
+  float: left;
+  padding: 0.08em 0.12em 0 0;
+  color: var(--river);
+}
+
 .notice-card {
   background: var(--paper-raised);
   border: 1px solid var(--hairline);
   border-radius: 6px;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
 }
 .notice-card:hover {
   border-color: var(--river);
-  box-shadow: 0 2px 12px rgba(34, 52, 58, 0.08);
+  box-shadow: 0 6px 20px rgba(34, 52, 58, 0.1);
+  transform: translateY(-2px);
+}
+
+/* Portraits sit slightly muted so the wall of photos reads as one archive;
+   each returns to full colour under attention. */
+.portrait-tone img {
+  filter: saturate(0.82) contrast(0.98);
+  transition: filter 220ms ease;
+}
+.notice-card:hover .portrait-tone img,
+.portrait-frame .portrait-tone img {
+  filter: none;
+}
+
+/* Mounted-photograph frame for the detail page portrait. */
+.portrait-frame {
+  position: relative;
+}
+.portrait-frame::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 1px solid var(--bronze);
+  border-radius: 8px;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Year strip in the archive browser */
+.year-link {
+  font-family: var(--font-utility), system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  text-decoration: none;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.year-link:hover {
+  color: var(--river);
+  background: var(--water);
+}
+.year-link[aria-current="true"] {
+  background: var(--river);
+  color: var(--paper-raised);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -112,6 +187,10 @@ a {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .river-draw {
+    stroke-dashoffset: 0;
   }
 }

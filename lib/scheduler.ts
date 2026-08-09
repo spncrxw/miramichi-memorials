@@ -13,7 +13,7 @@ async function tick() {
     const result = await syncIfStale();
     if (result) {
       console.log(
-        `[memorials] ${result.mode} sync: +${result.added} added, ${result.updated} updated` +
+        `[memorials] ${result.mode} sync: +${result.added} added, ${result.updated} updated, ${result.enriched} enriched` +
           (result.errors.length ? ` (errors: ${result.errors.join("; ")})` : "")
       );
     }

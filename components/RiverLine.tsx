@@ -2,9 +2,11 @@
 export function RiverLine({
   className = "",
   stroke = "var(--river)",
+  animate = false,
 }: {
   className?: string;
   stroke?: string;
+  animate?: boolean;
 }) {
   return (
     <svg
@@ -20,6 +22,7 @@ export function RiverLine({
         strokeWidth="1.5"
         strokeLinecap="round"
         opacity="0.55"
+        className={animate ? "river-draw" : undefined}
       />
     </svg>
   );

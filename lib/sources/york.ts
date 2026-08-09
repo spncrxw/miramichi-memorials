@@ -1,6 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { cleanBodyHtml, htmlToText } from "@/lib/clean";
 import type { UpsertObituary } from "@/lib/db";
+import { fetchWithRetry } from "@/lib/fetch";
 
 /**
  * York Funeral Home (Fredericton) also operates the Miramichi Valley Funeral
@@ -25,7 +26,7 @@ function itemUrl(item: RssItem): string | null {
 }
 
 export async function yorkRecords(): Promise<UpsertObituary[]> {
-  const res = await fetch(RSS_URL, {
+  const res = await fetchWithRetry(RSS_URL, {
     headers: { "User-Agent": "MiramichiMemorials/1.0 (community obituary archive)" },
     cache: "no-store",
   });
@@ -66,6 +67,7 @@ export async function yorkRecords(): Promise<UpsertObituary[]> {
       image_url: image,
       body_html: bodyHtml,
       body_text: htmlToText(bodyHtml),
+      birth_date: null,
       passing_date: null, // the feed doesn't carry a structured passing date
       funeral_date: null,
       funeral_time: null,

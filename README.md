@@ -1,54 +1,79 @@
 # Miramichi Memorials
 
 A community archive of obituaries from the funeral homes serving Miramichi, New
-Brunswick — gathered in one place, cached locally, and kept current
-automatically.
+Brunswick — gathered in one place with full text, cached in a database, and
+kept current automatically.
 
 ## Sources
 
-| Source | How | Coverage |
+| Funeral home | How | Coverage |
 | --- | --- | --- |
-| Jardine Funeral Home & Crematorium | MCG Media API | Includes the legacy Bell's and Davidson's archives |
-| Adams Funeral Home Ltd. | MCG Media API | |
-| Northumberland Funeral Home | MCG Media API | |
-| Miramichi Valley Funeral Home (York FH) | RSS feed, filtered to Miramichi services | Recent notices only |
+| Jardine Funeral Home & Crematorium | MCG Media API (full text) | Includes the legacy Bell's and Davidson's archives |
+| Northumberland Funeral Home | Tukios API (full text, birth dates, per-person URLs) | Complete archive |
+| Adams Funeral Home Ltd. | MCG Media API + full text scraped from adamsfh.ca | Announcements to ~2007; full text ~2013→ |
+| Miramichi Valley Funeral Home (York FH) | RSS feed, filtered to Miramichi services | Recent notices |
 
-The first three homes publish through MCG Media (the platform behind
-MightyMiramichi's funeral announcements), which exposes the same public JSON API
-their own websites call — no HTML scraping needed. Records flagged `private` at
-the source are skipped, and deleted locally if they become private later.
-Every notice links back to the funeral home's own page for condolences.
+The MCG and Tukios APIs are the same public endpoints the funeral homes' own
+websites call from the browser — structured JSON, no HTML scraping. Adams only
+pushes bare announcements to the shared feed, so an enrichment step scrapes
+their site's month listings and detail pages (politely, with retries and
+delays) to fill in the full obituary text and per-person links. Records
+flagged private at the source are skipped and deleted locally if they become
+private later. Enriched text is never clobbered by a re-sync of the bare feed.
 
-## How it works
+## Storage
 
-- **Database** — SQLite via `better-sqlite3` at `data/memorials.db` (created on
-  first run, gitignored). Full-text search over names and obituary text with
-  FTS5. Obituary HTML is sanitized on ingest.
-- **Auto-fetch** — `instrumentation.ts` starts a background scheduler with the
-  server: it checks every 5 minutes and runs an incremental sync when the cache
-  is older than 30 minutes. Incremental syncs re-check the newest ~150 records
-  and stop once nothing new appears (~2 s). An empty database triggers a full
-  backfill (~8,000 notices, a few minutes) automatically.
-- **API** — `GET /api/sync` reports cache status; `POST /api/sync` triggers a
-  refresh by hand.
+SQLite via `@libsql/client`, in one of two modes:
 
-## Running
+- **Local file** (default): `data/memorials.db`, created on first run, gitignored.
+- **Hosted (Turso)**: set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Same
+  schema, same code — this is the mode for Vercel, where the filesystem is
+  ephemeral.
+
+Full-text search over names and obituary text (SQLite FTS5); obituary HTML is
+sanitized on ingest.
+
+## Auto-fetch
+
+- **Everywhere**: page views schedule a post-response staleness check
+  (`next/server` `after()`); if the cache is older than 30 minutes, an
+  incremental sync runs in the background (~2s — it re-checks the newest
+  records of each feed and stops when nothing new appears). An empty database
+  triggers a full backfill automatically.
+- **Local / self-hosted**: `instrumentation.ts` also starts an interval
+  scheduler (checks every 5 minutes).
+- **Vercel**: `vercel.json` adds a daily cron backstop (`/api/cron`) for
+  zero-traffic days. The interval scheduler is disabled there.
+- `GET /api/sync` reports cache status; `POST /api/sync` forces a refresh.
+
+## Running locally
 
 ```bash
 npm install
-npm run sync        # optional: seed the database up front (full backfill on first run)
-npm run dev         # or: npm run build && npm start
+npm run dev         # first page view kicks off the initial backfill
 ```
 
-Other commands:
+Or seed up front:
 
 ```bash
-npm run sync:full   # force a complete re-fetch
+npm run sync        # incremental (full backfill on first run)
+npm run sync:full   # complete re-fetch + full enrichment sweep
 ```
+
+## Deploying to Vercel
+
+1. Create a database on [Turso](https://turso.tech) (free tier is plenty):
+   `turso db create memorials`, then grab the URL and an auth token.
+2. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project.
+3. Seed it from your machine (fast, and avoids a long first request):
+   `TURSO_DATABASE_URL=… TURSO_AUTH_TOKEN=… npm run sync:full`
+4. `vercel deploy` (or connect the repo). The daily cron in `vercel.json` and
+   per-visit refresh keep it current from there.
 
 ## Notes
 
-- Dates from the API are Atlantic-time midnights; they're stored as plain
-  `YYYY-MM-DD` dates in America/Moncton to avoid off-by-one-day drift.
-- The scraper identifies itself with a `MiramichiMemorials/1.0` user agent and
-  paces its requests (~5/s during backfill, one small page most of the time).
+- Dates from the feeds are Atlantic-time midnights; they're stored as plain
+  `YYYY-MM-DD` in America/Moncton to avoid off-by-one-day drift.
+- All scrapers identify as `MiramichiMemorials/1.0` and pace their requests.
+- Per-notice Open Graph cards are generated at `/obituary/<id>/opengraph-image`
+  for tasteful sharing previews.

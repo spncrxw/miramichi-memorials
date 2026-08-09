@@ -28,8 +28,19 @@ export function cleanBodyHtml(html: string | null | undefined): string | null {
         target: "_blank",
       }),
     },
-  }).trim();
+  })
+    // Sources pad their text with empty spacer paragraphs; drop them.
+    .replace(/<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>/gi, "")
+    .trim();
   return cleaned || null;
+}
+
+/** Plain text of the first paragraph — used to size typographic flourishes. */
+export function firstParagraphText(html: string | null | undefined): string {
+  if (!html) return "";
+  const m = html.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+  if (!m) return "";
+  return m[1].replace(/<[^>]+>/g, "").replace(/&[a-z]+;/gi, " ").trim();
 }
 
 /** Plain text version for search indexing and excerpts. */
@@ -51,7 +62,10 @@ export function toLocalDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-CA", { timeZone: "America/Moncton" });
+  const local = d.toLocaleDateString("en-CA", { timeZone: "America/Moncton" });
+  // A Unix-epoch date is an unfilled field, not a passing in 1969.
+  if (local <= "1970-01-01") return null;
+  return local;
 }
 
 const EMPTYISH = new Set(["", "none", "n/a", "na", "tba", "tbd", "-", "."]);
