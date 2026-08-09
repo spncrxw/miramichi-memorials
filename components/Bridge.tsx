@@ -13,12 +13,12 @@
 
 const W = 720;
 const CENTER = W / 2;
-const WATER_Y = 112;
+const WATER_Y = 124;
 
 /** Deck elevation: symmetric grade rising to the main span. */
 const DECK_PTS: [number, number][] = [
-  [8, 78], [90, 74], [180, 69], [270, 63], [330, 61], [390, 61],
-  [450, 63], [540, 69], [630, 74], [712, 78],
+  [8, 86], [90, 81], [180, 74], [270, 66], [330, 63], [390, 63],
+  [450, 66], [540, 74], [630, 81], [712, 86],
 ];
 
 function deckY(x: number): number {
@@ -41,8 +41,8 @@ const MAIN_PIERS = [270, 450];
 
 /** Camelback top chord over the main span (polygonal, not a smooth arch). */
 const TOP_CHORD: [number, number][] = [
-  [270, deckY(270)], [296, 46], [322, 38.5], [360, 36.5],
-  [398, 38.5], [424, 46], [450, deckY(450)],
+  [270, deckY(270)], [296, 42], [322, 32.5], [360, 30],
+  [398, 32.5], [424, 42], [450, deckY(450)],
 ];
 
 function polyline(pts: [number, number][]): string {
@@ -146,7 +146,7 @@ const PARTS = buildParts();
 export function CentennialBridge({ className = "" }: { className?: string }) {
   return (
     <svg
-      viewBox={`0 0 ${W} 132`}
+      viewBox={`0 0 ${W} 144`}
       aria-label="Line drawing of the Centennial Bridge, Miramichi"
       role="img"
       className={`block h-auto w-full ${className}`}

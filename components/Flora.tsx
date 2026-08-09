@@ -156,24 +156,26 @@ export function FloralSpray({
       className={`flex items-end ${className}`}
       style={{ transform: flip ? "scaleX(-1)" : undefined, height }}
     >
-      <svg
-        viewBox="0 0 30 60"
-        height={height * 0.42}
-        width={(height * 0.42) / 2}
-        stroke="var(--river)"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-        fill="none"
-        opacity="0.6"
-        style={{ display: "block", marginRight: -6 }}
-      >
-        <path d="M15 58 C 13 40, 8 24, 3 12" />
-        <path d="M15 58 C 16 38, 18 22, 24 8" />
-        <path d="M15 58 C 15 42, 14 30, 13 20" />
-      </svg>
-      <Lupine height={height * 0.85} />
-      <Daisy size={height * 0.38} lean={-7} className="-ml-2" />
-      <VioletSprig size={height * 0.34} className="-ml-1.5" />
+      <span className="sway-2" style={{ marginRight: -6 }}>
+        <svg
+          viewBox="0 0 30 60"
+          height={height * 0.42}
+          width={(height * 0.42) / 2}
+          stroke="var(--river)"
+          strokeWidth="1.1"
+          strokeLinecap="round"
+          fill="none"
+          opacity="0.6"
+          style={{ display: "block" }}
+        >
+          <path d="M15 58 C 13 40, 8 24, 3 12" />
+          <path d="M15 58 C 16 38, 18 22, 24 8" />
+          <path d="M15 58 C 15 42, 14 30, 13 20" />
+        </svg>
+      </span>
+      <span className="sway-1"><Lupine height={height * 0.85} /></span>
+      <span className="sway-3 -ml-2"><Daisy size={height * 0.38} lean={-7} /></span>
+      <span className="sway-2 -ml-1.5"><VioletSprig size={height * 0.34} /></span>
     </div>
   );
 }
@@ -194,9 +196,12 @@ export function GarlandDivider({ className = "" }: { className?: string }) {
   );
 }
 
-/** An Atlantic salmon mid-leap — the classic arched curve, head re-entering. */
+/**
+ * An Atlantic salmon mid-leap: one closed silver body arched over the water,
+ * bright against the pool, with its fins, spots and lateral line in place.
+ */
 export function LeapingSalmon({
-  width = 72,
+  width = 84,
   className = "",
 }: {
   width?: number;
@@ -204,52 +209,91 @@ export function LeapingSalmon({
 }) {
   return (
     <svg
-      viewBox="0 0 70 52"
+      viewBox="0 0 84 64"
       width={width}
-      height={(width * 52) / 70}
+      height={(width * 64) / 84}
       aria-hidden="true"
       className={className}
       style={{ display: "block" }}
       stroke="var(--river)"
-      strokeWidth="1.35"
+      strokeWidth="1.3"
       strokeLinecap="round"
-      fill="none"
+      strokeLinejoin="round"
     >
-      {/* back: tail low at left, arcing up and over */}
-      <path d="M11 40 C 14 22, 32 8, 47 15 C 53 18, 56.5 23, 57.5 29" />
-      {/* belly */}
-      <path d="M15.5 43.5 C 19 29, 31 17.5, 44 21.5 C 49.5 23.5, 52.5 27.5, 53 31.5" />
-      {/* head closing toward the water, small kype jaw */}
-      <path d="M57.5 29 C 57.8 31.5, 56 32.5, 53 31.5" />
-      <path d="M55.6 30.9 C 54.6 30.2, 53.8 30, 53 30.2" opacity="0.8" strokeWidth="1" />
-      <circle cx="54" cy="26.6" r="1" fill="var(--river)" stroke="none" />
-      {/* gill plate */}
-      <path d="M49.5 17.5 C 48.2 20.5, 48.3 23.8, 50 26.8" opacity="0.7" />
-      {/* lateral line following the arc */}
-      <path d="M15 40 C 18.5 27, 30 14.5, 44.5 18.5 C 49 19.8, 52 23, 53.5 26.5" opacity="0.35" strokeWidth="1" />
-      {/* a few salmon spots along the back */}
-      <g fill="var(--river)" stroke="none" opacity="0.5">
-        <circle cx="24" cy="21.5" r="0.75" />
-        <circle cx="30" cy="15.5" r="0.75" />
-        <circle cx="37" cy="12.6" r="0.75" />
-        <circle cx="43.5" cy="13.6" r="0.75" />
-        <circle cx="48.5" cy="17.2" r="0.7" />
+      {/* dorsal fin */}
+      <path
+        d="M33.5 15.8 C 34.3 11.8, 37 10.2, 40.5 10.8 C 39.2 12.6, 38.3 14.2, 37.8 15.4 Z"
+        fill="var(--paper-raised)"
+      />
+      {/* adipose nub */}
+      <path d="M26 19.8 C 26.6 18.4, 27.8 17.8, 28.8 18" fill="none" opacity="0.8" />
+
+      {/* the body: snout → back over the crest → tail fork → belly → jaw */}
+      <path
+        d="M70 36
+           C 68.5 31.5, 66.8 27.2, 64 24.5
+           C 59 20, 50.5 14.8, 44 14.4
+           C 37 14.2, 30.5 17.5, 26 22
+           C 22.5 25.5, 19 29.5, 17 34
+           C 14.2 33, 10.8 32.4, 8 33
+           C 10 35.4, 11 37.6, 11.5 40
+           C 11.2 42.4, 10.6 44.8, 10 47
+           C 13 46.6, 16.8 44.4, 19.5 40
+           C 23 35, 26.5 32.6, 30 31
+           C 35 28.6, 39.5 26.3, 44 25.8
+           C 49 25.4, 54 26.6, 58 29
+           C 61 30.8, 64.5 32.8, 66.5 34.2
+           C 67.8 34.8, 69 35.4, 70 36 Z"
+        fill="var(--paper-raised)"
+      />
+
+      {/* pectoral fin swept back under the gill */}
+      <path
+        d="M58.5 30.2 C 55.5 33, 52 34.6, 48.6 34.6 C 50.5 32.2, 53.5 30.4, 56.5 29.5 Z"
+        fill="var(--paper-raised)"
+        opacity="0.95"
+      />
+      {/* small ventral fin */}
+      <path d="M33 30.6 C 32 32.4, 30.4 33.6, 28.6 34" fill="none" opacity="0.6" strokeWidth="1" />
+
+      {/* tail rays */}
+      <path d="M11.5 36 C 13.5 37, 15.4 37.8, 17.4 38.2" fill="none" opacity="0.4" strokeWidth="0.9" />
+      <path d="M12.6 43 C 14.4 42, 16.2 40.8, 17.8 39.4" fill="none" opacity="0.4" strokeWidth="0.9" />
+
+      {/* gill cover */}
+      <path d="M60.5 25.5 C 59 27.5, 58.8 29.8, 60 32" fill="none" opacity="0.75" />
+      {/* eye */}
+      <circle cx="63.8" cy="28.8" r="1.15" fill="var(--river)" stroke="none" />
+      {/* jaw line */}
+      <path d="M67.5 34.6 C 65.5 34, 63.5 33.2, 62 32.2" fill="none" opacity="0.6" strokeWidth="1" />
+
+      {/* lateral line along the arc */}
+      <path
+        d="M20 36 C 27 27.5, 36 21.4, 44 20.6 C 50.5 20, 56 22.6, 60.5 26.5"
+        fill="none"
+        opacity="0.38"
+        strokeWidth="1"
+      />
+      {/* spots above the lateral line */}
+      <g fill="var(--river)" stroke="none" opacity="0.55">
+        <circle cx="30" cy="21.8" r="0.8" />
+        <circle cx="36.5" cy="18.2" r="0.8" />
+        <circle cx="43.5" cy="17" r="0.8" />
+        <circle cx="50" cy="18.2" r="0.8" />
+        <circle cx="56" cy="21.3" r="0.75" />
+        <circle cx="33" cy="25.5" r="0.65" opacity="0.7" />
+        <circle cx="40" cy="22.6" r="0.65" opacity="0.7" />
+        <circle cx="47" cy="22" r="0.65" opacity="0.7" />
       </g>
-      {/* forked tail */}
-      <path d="M11 40 C 7.5 38.5, 4.5 38.5, 2 39.5 C 4.8 41.6, 6 44, 6.2 47 C 9 45.6, 12.5 45.3, 15.5 43.5" />
-      <path d="M5.2 41.2 C 7.4 41.6, 9.6 41.9, 11.6 41.8" opacity="0.4" strokeWidth="0.9" />
-      {/* dorsal fin on the crest */}
-      <path d="M29 10.6 C 30.5 7, 34 5.6, 37 6.4 C 35 8.4, 33.8 10, 33.4 11.6" opacity="0.85" />
-      {/* adipose */}
-      <path d="M44.5 14 C 45.8 12.8, 47.2 12.6, 48.2 13.1" opacity="0.7" />
-      {/* pectoral + ventral fins */}
-      <path d="M47 25 C 44.5 27.5, 41.5 28.8, 38.8 28.8" opacity="0.7" />
-      <path d="M36 22.5 C 34.5 24.5, 32.5 25.8, 30.5 26.2" opacity="0.5" strokeWidth="1" />
-      {/* droplets trailing off the tail */}
-      <path d="M8 34 C 8.8 32.8, 10 32.2, 11 32.4" opacity="0.45" />
-      <circle cx="5.5" cy="30" r="0.8" fill="var(--river)" stroke="none" opacity="0.4" />
-      <circle cx="12" cy="27" r="0.7" fill="var(--river)" stroke="none" opacity="0.3" />
-      <circle cx="9" cy="23.5" r="0.6" fill="var(--river)" stroke="none" opacity="0.25" />
+
+      {/* water coming off the leap */}
+      <g fill="var(--river)" stroke="none">
+        <circle cx="7" cy="28.5" r="0.85" opacity="0.4" />
+        <circle cx="12.5" cy="24" r="0.7" opacity="0.32" />
+        <circle cx="9.5" cy="19.5" r="0.6" opacity="0.25" />
+        <circle cx="16" cy="47.5" r="0.7" opacity="0.3" />
+      </g>
+      <path d="M4.5 36 C 5.8 34.6, 7.4 33.8, 9 33.6" fill="none" opacity="0.4" strokeWidth="0.9" />
     </svg>
   );
 }
@@ -280,21 +324,36 @@ export function AnglerCanoeArt() {
       <g fill="var(--river)" stroke="none">
         {/* hull: low sheer, both stems swept up */}
         <path d="M10 30 C 24 34.5, 48 37.2, 74 37.2 C 100 37.2, 122 34.5, 138 29 C 129 37.5, 116 41.8, 74 42.6 C 38 42.6, 18 38.5, 10 30 Z" />
-        {/* guide, astern: seated, leaning slightly aft */}
-        <path d="M33.5 37 C 32.8 30, 33.6 23.5, 36.6 20 C 37.6 18.9, 39.6 18.9, 40.6 20 C 42.6 23.5, 43 30, 43.6 36.8 Z" />
-        <circle cx="38.8" cy="16.3" r="2.8" />
-        {/* angler, forward: taller on the bow seat, arm into the cast */}
+
+        {/* the guide, astern: seated square, both hands on his paddle */}
+        <path d="M33.5 37 C 32.8 30, 33.6 24, 36.6 20.5 C 37.6 19.4, 39.6 19.4, 40.6 20.5 C 42.4 24, 42.8 30, 43.4 36.8 Z" />
+        {/* upper arm to the grip, forearm to the shaft */}
+        <path d="M39.5 21.2 C 42 20.9, 44.4 21.6, 45.9 23 C 46.4 23.8, 46 24.7, 45 24.5 C 43 24.2, 41 23.5, 39.5 22.7 Z" />
+        <path d="M41 26.5 C 42.6 26.8, 44 27.8, 45.1 29.2 C 45.6 30, 45 30.8, 44.2 30.4 C 42.8 29.9, 41.5 29, 40.8 28.1 Z" />
+        <circle cx="46.2" cy="23.6" r="1" />
+        <circle cx="45.2" cy="29.8" r="1" />
+        {/* head under a brimmed guide's hat */}
+        <circle cx="38.8" cy="16.6" r="2.6" />
+        <path d="M35.9 14.9 C 36.1 12.6, 37.4 11.4, 38.8 11.4 C 40.2 11.4, 41.5 12.6, 41.7 14.9 Z" />
+        <path d="M34 15.3 C 36 14.5, 41.6 14.5, 43.6 15.3 C 41.6 16.15, 36 16.15, 34 15.3 Z" />
+
+        {/* the angler, forward: rod hand high, line hand pinching the running line */}
         <path d="M91.5 36.4 C 91 28.5, 92 21.5, 95.5 17.8 C 96.6 16.6, 98.6 16.7, 99.6 17.9 C 101.6 21.5, 101.8 28.5, 102.3 36.2 Z" />
-        <circle cx="97.8" cy="14" r="2.9" />
+        <path d="M97.6 19.6 C 100 17.2, 102.8 14.4, 105.3 11.7 C 106.1 10.9, 107.2 11.8, 106.6 12.7 C 104.6 15.3, 101.8 18.3, 99.2 20.7 Z" />
+        <path d="M94.5 21 C 92.8 21.8, 91.1 23, 89.9 24.4 C 89.3 25.2, 90 26.1, 90.9 25.6 C 92.3 24.8, 93.9 23.6, 95.2 22.6 Z" />
+        <circle cx="89.7" cy="25.1" r="0.95" />
+        {/* head under a fishing cap, brim forward */}
+        <circle cx="97.9" cy="14.4" r="2.7" />
+        <path d="M95.3 12.8 C 95.5 10.6, 96.9 9.4, 98.3 9.5 C 99.7 9.6, 100.7 10.8, 100.7 12.6 Z" />
       </g>
 
       <g stroke="var(--river)" fill="none" strokeLinecap="round">
-        {/* casting arm up to the rod grip */}
-        <path d="M98.5 19.5 C 101.5 17, 104.5 14, 106.5 11" strokeWidth="1.6" />
-        {/* guide's arm to the paddle */}
-        <path d="M40.5 21.5 C 43.5 23.5, 46 25.5, 47.5 27.5" strokeWidth="1.6" />
+        {/* cap brim */}
+        <path d="M100.5 12.4 L 103.2 12.9" strokeWidth="1.1" />
+        {/* running line from his line hand up to the rod butt */}
+        <path d="M89.9 24.6 C 94.5 20.5, 100 15.8, 105.2 12.4" strokeWidth="0.7" opacity="0.5" />
         {/* paddle shaft trailing aft into the water */}
-        <path d="M49.5 22 L 41 44" strokeWidth="1.2" />
+        <path d="M46.8 21.5 L 41 44" strokeWidth="1.2" />
       </g>
       {/* paddle blade entering the water */}
       <path
@@ -456,32 +515,45 @@ export function RiverPanorama({ className = "" }: { className?: string }) {
         </g>
       </svg>
 
-      {/* the salmon, clear of the water above its rise rings */}
-      <div className="pointer-events-none absolute right-[24%] bottom-[40px] opacity-75 sm:bottom-[52px]">
-        <LeapingSalmon width={64} />
+      {/* the salmon, just clear of the water above its rise rings */}
+      <div className="pointer-events-none absolute right-[24%] bottom-[22px] opacity-85 sm:bottom-[30px]">
+        <LeapingSalmon width={68} />
       </div>
 
-      {/* wildflowers on the near bank */}
+      {/* wildflowers on the near bank, swaying in the river breeze */}
       <div className="pointer-events-none absolute bottom-0 left-[3%] flex items-end gap-0.5 opacity-90">
-        <Daisy size={40} lean={-6} />
-        <Lupine height={84} />
-        <Lupine height={118} flip />
-        <Lupine height={68} />
-        <VioletSprig size={40} className="-ml-1" />
+        <span className="sway-2"><Daisy size={40} lean={-6} /></span>
+        <span className="sway-1"><Lupine height={84} /></span>
+        <span className="sway-3"><Lupine height={118} flip /></span>
+        <span className="sway-2"><Lupine height={68} /></span>
+        <span className="sway-1 -ml-1"><VioletSprig size={40} /></span>
+      </div>
+      <div className="pointer-events-none absolute left-[17%] bottom-0 hidden items-end opacity-75 sm:flex">
+        <span className="sway-3"><Lupine height={62} /></span>
+        <span className="sway-1 -ml-1"><Daisy size={34} lean={6} /></span>
       </div>
       <div className="pointer-events-none absolute left-[30%] bottom-0 hidden items-end opacity-70 md:flex">
-        <Daisy size={34} lean={5} />
-        <VioletSprig size={34} className="-ml-1.5" />
+        <span className="sway-2"><Daisy size={34} lean={5} /></span>
+        <span className="sway-3 -ml-1.5"><VioletSprig size={34} /></span>
+      </div>
+      <div className="pointer-events-none absolute left-[46%] bottom-0 hidden items-end opacity-65 lg:flex">
+        <span className="sway-1"><VioletSprig size={28} /></span>
+        <span className="sway-2 -ml-1"><Daisy size={30} lean={-5} /></span>
       </div>
       <div className="pointer-events-none absolute right-[38%] bottom-0 hidden items-end opacity-70 lg:flex">
-        <VioletSprig size={30} />
-        <Daisy size={38} lean={-7} className="-ml-1.5" />
+        <span className="sway-1"><VioletSprig size={30} /></span>
+        <span className="sway-3 -ml-1.5"><Daisy size={38} lean={-7} /></span>
+        <span className="sway-2 -ml-1"><Lupine height={56} flip /></span>
+      </div>
+      <div className="pointer-events-none absolute right-[16%] bottom-0 hidden items-end opacity-75 md:flex">
+        <span className="sway-2"><Daisy size={32} lean={8} /></span>
+        <span className="sway-1 -ml-1"><Lupine height={66} /></span>
       </div>
       <div className="pointer-events-none absolute right-[4%] bottom-0 hidden items-end gap-0.5 opacity-90 sm:flex">
-        <Daisy size={42} lean={7} />
-        <Lupine height={74} flip />
-        <Lupine height={104} />
-        <VioletSprig size={36} className="-ml-1" />
+        <span className="sway-3"><Daisy size={42} lean={7} /></span>
+        <span className="sway-2"><Lupine height={74} flip /></span>
+        <span className="sway-1"><Lupine height={104} /></span>
+        <span className="sway-3 -ml-1"><VioletSprig size={36} /></span>
       </div>
     </div>
   );

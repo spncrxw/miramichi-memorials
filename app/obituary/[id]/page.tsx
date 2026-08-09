@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiverLine } from "@/components/RiverLine";
-import { GarlandDivider } from "@/components/Flora";
+import { FloralSpray, GarlandDivider, VioletSprig } from "@/components/Flora";
 import { Portrait } from "@/components/Portrait";
 import { getObituary } from "@/lib/db";
 import { firstParagraphText } from "@/lib/clean";
@@ -107,6 +107,13 @@ export default async function ObituaryPage({ params }: Props) {
                 priority
               />
             </div>
+            {/* a violet laid across the corner of the frame */}
+            <div
+              aria-hidden="true"
+              className="absolute -top-6 -left-6 -rotate-[38deg] opacity-90"
+            >
+              <VioletSprig size={50} />
+            </div>
           </div>
         </div>
 
@@ -151,8 +158,17 @@ export default async function ObituaryPage({ params }: Props) {
         </div>
       )}
 
-      <GarlandDivider className="mt-12" />
-      <RiverLine className="mt-6 opacity-70" stroke="var(--bronze)" />
+      {/* wildflowers gathered at the foot of the notice */}
+      <div className="relative">
+        <div className="pointer-events-none absolute -left-40 -top-24 hidden opacity-70 xl:block">
+          <FloralSpray height={150} />
+        </div>
+        <div className="pointer-events-none absolute -right-40 -top-24 hidden opacity-70 xl:block">
+          <FloralSpray height={150} flip />
+        </div>
+        <GarlandDivider className="mt-12" />
+        <RiverLine className="mt-6 opacity-70" stroke="var(--bronze)" />
+      </div>
 
       <footer className="pt-6 pb-4 text-center">
         {o.source_url && (
