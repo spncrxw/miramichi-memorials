@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A plump purple violet — New Brunswick's flower, the site's emblem. -->
+  <g>
+    <g transform="rotate(0 32 33)">
+      <ellipse cx="32" cy="18.5" rx="11" ry="14.5" fill="#7c6c96"/>
+      <ellipse cx="32" cy="16.5" rx="7" ry="9.5" fill="#8d7ca9"/>
+    </g>
+    <g transform="rotate(72 32 33)">
+      <ellipse cx="32" cy="18.5" rx="11" ry="14.5" fill="#7c6c96"/>
+      <ellipse cx="32" cy="16.5" rx="7" ry="9.5" fill="#8d7ca9"/>
+    </g>
+    <g transform="rotate(144 32 33)">
+      <ellipse cx="32" cy="18.5" rx="11" ry="14.5" fill="#7c6c96"/>
+      <ellipse cx="32" cy="16.5" rx="7" ry="9.5" fill="#8d7ca9"/>
+    </g>
+    <g transform="rotate(216 32 33)">
+      <ellipse cx="32" cy="18.5" rx="11" ry="14.5" fill="#7c6c96"/>
+      <ellipse cx="32" cy="16.5" rx="7" ry="9.5" fill="#8d7ca9"/>
+    </g>
+    <g transform="rotate(288 32 33)">
+      <ellipse cx="32" cy="18.5" rx="11" ry="14.5" fill="#7c6c96"/>
+      <ellipse cx="32" cy="16.5" rx="7" ry="9.5" fill="#8d7ca9"/>
+    </g>
+    <circle cx="32" cy="33" r="8" fill="#d9a954"/>
+    <circle cx="32" cy="33" r="4.5" fill="#f0c878"/>
+  </g>
+</svg>
