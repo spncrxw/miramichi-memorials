@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import { Archivo, Newsreader } from "next/font/google";
 import Link from "next/link";
 import { CentennialBridge } from "@/components/Bridge";
@@ -111,6 +112,7 @@ export default async function RootLayout({
           </div>
         </footer>
       </body>
+      <GoogleAnalytics gaId="G-NF7RFCEJL3" />
     </html>
   );
 }
