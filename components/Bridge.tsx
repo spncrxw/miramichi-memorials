@@ -155,20 +155,21 @@ export function CentennialBridge({ className = "" }: { className?: string }) {
         {/* Sky bands sampled from Miramichi sunset photographs: ember at the
             waterline, amber above it, apricot mid-sky, mauve cloud high up. */}
         <linearGradient id="cb-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--sky-mauve)" stopOpacity="0.1" />
-          <stop offset="0.34" stopColor="var(--sky-mauve)" stopOpacity="0.16" />
-          <stop offset="0.6" stopColor="var(--sky-rose)" stopOpacity="0.26" />
-          <stop offset="0.86" stopColor="var(--sky-gold)" stopOpacity="0.38" />
-          <stop offset="1" stopColor="var(--sky-gold)" stopOpacity="0.44" />
+          <stop offset="0" stopColor="var(--sky-mauve)" stopOpacity="0.12" />
+          <stop offset="0.16" stopColor="var(--sky-mauve)" stopOpacity="0.3" />
+          <stop offset="0.34" stopColor="var(--sky-mauve)" stopOpacity="0.36" />
+          <stop offset="0.56" stopColor="var(--sky-rose)" stopOpacity="0.52" />
+          <stop offset="0.84" stopColor="var(--sky-gold)" stopOpacity="0.68" />
+          <stop offset="1" stopColor="var(--sky-gold)" stopOpacity="0.78" />
         </linearGradient>
         <radialGradient id="cb-sun">
-          <stop offset="0" stopColor="var(--sky-sun)" stopOpacity="0.5" />
-          <stop offset="0.5" stopColor="var(--sky-sun)" stopOpacity="0.22" />
+          <stop offset="0" stopColor="var(--sky-sun)" stopOpacity="0.75" />
+          <stop offset="0.5" stopColor="var(--sky-sun)" stopOpacity="0.34" />
           <stop offset="1" stopColor="var(--sky-sun)" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="cb-water-glow" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--sky-gold)" stopOpacity="0.4" />
-          <stop offset="1" stopColor="var(--sky-gold)" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--sky-gold)" stopOpacity="0.62" />
+          <stop offset="1" stopColor="var(--sky-gold)" stopOpacity="0.05" />
         </linearGradient>
         {/* The wash melts into the paper at both margins instead of ending
             in a hard rectangle. */}
@@ -192,23 +193,26 @@ export function CentennialBridge({ className = "" }: { className?: string }) {
           <rect x="0" y="0" width={W} height={WATER_Y} fill="url(#cb-sky)" />
 
           {/* the low sun, half gone behind the main span */}
-          <ellipse cx={CENTER} cy={WATER_Y - 4} rx="170" ry="62" fill="url(#cb-sun)" />
-          <circle cx={CENTER} cy={WATER_Y - 12} r="7" fill="var(--sky-sun)" opacity="0.5" />
+          <ellipse cx={CENTER} cy={WATER_Y - 4} rx="185" ry="70" fill="url(#cb-sun)" />
+          <circle cx={CENTER} cy={WATER_Y - 13} r="8" fill="var(--sky-sun)" opacity="0.8" />
 
           {/* ember streaks lying on the horizon; mauve cloud drawn out higher up */}
           <g fill="none" strokeLinecap="round" filter="url(#cb-cloud-soft)">
-            <path d="M118 108 C 210 104.5, 330 104, 470 106.5 C 540 107.8, 590 109, 640 110.5" stroke="var(--sky-ember)" strokeWidth="3.4" opacity="0.3" />
-            <path d="M210 117 C 300 114.5, 420 114, 560 116" stroke="var(--sky-ember)" strokeWidth="2.6" opacity="0.38" />
-            <path d="M86 96 C 160 93, 260 92.5, 350 94" stroke="var(--sky-rose)" strokeWidth="3" opacity="0.3" />
-            <path d="M420 88 C 500 86, 570 86.5, 634 88.5" stroke="var(--sky-rose)" strokeWidth="2.6" opacity="0.26" />
-            <path d="M150 40 C 240 36, 340 35, 430 37.5" stroke="var(--sky-mauve)" strokeWidth="5" opacity="0.2" />
-            <path d="M470 52 C 540 49.5, 600 49, 660 51" stroke="var(--sky-mauve)" strokeWidth="4" opacity="0.17" />
-            <path d="M60 62 C 120 60, 180 59.5, 240 61" stroke="var(--sky-mauve)" strokeWidth="3.4" opacity="0.15" />
+            <path d="M118 108 C 210 104.5, 330 104, 470 106.5 C 540 107.8, 590 109, 640 110.5" stroke="var(--sky-ember)" strokeWidth="3.8" opacity="0.55" />
+            <path d="M210 117 C 300 114.5, 420 114, 560 116" stroke="var(--sky-ember)" strokeWidth="3" opacity="0.62" />
+            <path d="M40 114 C 90 112.5, 130 112, 175 113" stroke="var(--sky-ember)" strokeWidth="2.6" opacity="0.45" />
+            <path d="M86 96 C 160 93, 260 92.5, 350 94" stroke="var(--sky-rose)" strokeWidth="3.4" opacity="0.55" />
+            <path d="M420 88 C 500 86, 570 86.5, 634 88.5" stroke="var(--sky-rose)" strokeWidth="3" opacity="0.5" />
+            <path d="M500 100 C 560 98.5, 620 98.5, 676 100" stroke="var(--sky-rose)" strokeWidth="2.6" opacity="0.42" />
+            <path d="M150 40 C 240 36, 340 35, 430 37.5" stroke="var(--sky-mauve)" strokeWidth="5.5" opacity="0.4" />
+            <path d="M470 52 C 540 49.5, 600 49, 660 51" stroke="var(--sky-mauve)" strokeWidth="4.4" opacity="0.36" />
+            <path d="M60 62 C 120 60, 180 59.5, 240 61" stroke="var(--sky-mauve)" strokeWidth="3.8" opacity="0.32" />
+            <path d="M260 22 C 340 19, 430 18.5, 510 20.5" stroke="var(--sky-mauve)" strokeWidth="4.6" opacity="0.3" />
           </g>
 
           {/* the gold the river keeps after the sun is down */}
           <rect x="0" y={WATER_Y} width={W} height={144 - WATER_Y} fill="url(#cb-water-glow)" />
-          <ellipse cx={CENTER} cy={WATER_Y + 9} rx="120" ry="10" fill="var(--sky-sun)" opacity="0.16" filter="url(#cb-cloud-soft)" />
+          <ellipse cx={CENTER} cy={WATER_Y + 9} rx="130" ry="11" fill="var(--sky-sun)" opacity="0.35" filter="url(#cb-cloud-soft)" />
         </g>
       </g>
 

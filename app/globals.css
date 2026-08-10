@@ -14,11 +14,11 @@
 
   /* The sunset sky over the bridge — bands taken from photographs of the
      Miramichi at dusk: ember at the waterline, amber, apricot, then mauve. */
-  --sky-ember: #c9573a;
-  --sky-gold: #e7b264;
-  --sky-rose: #d99a76;
-  --sky-mauve: #a294ad;
-  --sky-sun: #f2c064;
+  --sky-ember: #cf4a28;
+  --sky-gold: #eda43f;
+  --sky-rose: #dd8b58;
+  --sky-mauve: #9d87b2;
+  --sky-sun: #f7b93e;
 
   --font-display: var(--font-news);
   --font-body: var(--font-news);
