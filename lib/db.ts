@@ -123,6 +123,21 @@ async function ensureSchema(client: Client) {
     // concurrently; wait for locks instead of failing with SQLITE_BUSY.
     await client.execute("PRAGMA busy_timeout = 10000");
   }
+  // One cheap probe instead of ~13 DDL round trips on every cold start: the
+  // enrich columns and the listing-sort index are the newest schema objects —
+  // when both exist, everything older does too.
+  try {
+    const probe = await client.batch(
+      [
+        "SELECT enrich_status FROM obituaries LIMIT 1",
+        "SELECT 1 FROM sqlite_master WHERE name = 'idx_obit_effective'",
+      ],
+      "read"
+    );
+    if (probe[1].rows.length > 0) return;
+  } catch {
+    // Missing table or column — fall through to the full DDL below.
+  }
   for (const sql of SCHEMA) {
     await client.execute(sql);
   }
