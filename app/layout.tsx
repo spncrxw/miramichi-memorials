@@ -3,6 +3,7 @@ import { Archivo, Newsreader } from "next/font/google";
 import Link from "next/link";
 import { CentennialBridge } from "@/components/Bridge";
 import { RiverPanorama } from "@/components/Flora";
+import { SunsetSky } from "@/components/Sky";
 import { DisplayOptions } from "@/components/DisplayOptions";
 import { archiveStats } from "@/lib/db";
 import { siteDescription, siteName, siteUrl } from "@/lib/site";
@@ -51,6 +52,9 @@ export default async function RootLayout({
         <a href="#notices" className="skip-link eyebrow">
           Skip to notices
         </a>
+
+        {/* the evening sky across the whole top of the page */}
+        <SunsetSky />
 
         <header className="relative mx-auto w-full max-w-6xl px-5 pt-16 pb-2 text-center sm:pt-10">
           <DisplayOptions />

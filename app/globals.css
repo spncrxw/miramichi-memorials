@@ -194,9 +194,9 @@ a {
     opacity: 1;
   }
 }
-/* Under high contrast the sky steps back so the linework stays crisp. */
-html[data-contrast="high"] .bridge-sky {
-  opacity: 0.5;
+/* Under high contrast the sky steps back so the text stays crisp. */
+html[data-contrast="high"] .sunset-sky {
+  opacity: 0.35;
 }
 
 /* Morning mist drifts almost imperceptibly along the water. */
