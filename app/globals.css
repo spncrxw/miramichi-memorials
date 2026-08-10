@@ -12,6 +12,14 @@
   --violet: #7c6c96;
   --hairline: #cdd8d6;
 
+  /* The sunset sky over the bridge — bands taken from photographs of the
+     Miramichi at dusk: ember at the waterline, amber, apricot, then mauve. */
+  --sky-ember: #c9573a;
+  --sky-gold: #e7b264;
+  --sky-rose: #d99a76;
+  --sky-mauve: #a294ad;
+  --sky-sun: #f2c064;
+
   --font-display: var(--font-news);
   --font-body: var(--font-news);
   --font-utility: var(--font-arch);
@@ -174,6 +182,21 @@ a {
   to {
     stroke-dashoffset: 0;
   }
+}
+
+/* The sunset sky arrives over the bridge like light coming up. */
+.sky-dawn {
+  opacity: 0;
+  animation: sky-dawn 2600ms ease-out 200ms forwards;
+}
+@keyframes sky-dawn {
+  to {
+    opacity: 1;
+  }
+}
+/* Under high contrast the sky steps back so the linework stays crisp. */
+html[data-contrast="high"] .bridge-sky {
+  opacity: 0.5;
 }
 
 /* Morning mist drifts almost imperceptibly along the water. */

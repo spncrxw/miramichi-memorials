@@ -188,9 +188,9 @@ export function GarlandDivider({ className = "" }: { className?: string }) {
       aria-hidden="true"
     >
       <span className="mb-3 h-px w-12 bg-[var(--hairline)] sm:w-20" />
-      <Daisy size={30} lean={-8} />
-      <VioletSprig size={38} />
-      <Daisy size={30} lean={8} />
+      <span className="sway-1"><Daisy size={30} lean={-8} /></span>
+      <span className="sway-2"><VioletSprig size={38} /></span>
+      <span className="sway-3"><Daisy size={30} lean={8} /></span>
       <span className="mb-3 h-px w-12 bg-[var(--hairline)] sm:w-20" />
     </div>
   );

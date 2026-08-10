@@ -6,7 +6,6 @@ import {
   loadPortraitDataUri,
   ogFontsOption,
   ogPalette,
-  OgViolet,
   OG_SIZE,
 } from "@/lib/og";
 
@@ -116,14 +115,8 @@ export default async function OgImage({
           background,
           fontFamily: "Newsreader",
           padding: "40px 70px",
-          position: "relative",
         }}
       >
-        {/* a violet laid in the corner */}
-        <div style={{ position: "absolute", top: 34, left: 40, display: "flex", opacity: 0.85 }}>
-          <OgViolet size={54} />
-        </div>
-
         {/* the portrait in its mounted frame */}
         <div style={{ display: "flex", position: "relative", flexShrink: 0 }}>
           <div
@@ -139,7 +132,6 @@ export default async function OgImage({
               display: "flex",
             }}
           />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={portrait}
             alt=""
@@ -171,15 +163,8 @@ export default async function OgImage({
           background,
           fontFamily: "Newsreader",
           padding: "60px 80px",
-          position: "relative",
         }}
       >
-        <div style={{ position: "absolute", top: 36, left: 44, display: "flex", opacity: 0.85 }}>
-          <OgViolet size={54} />
-        </div>
-        <div style={{ position: "absolute", bottom: 36, right: 44, display: "flex", opacity: 0.85 }}>
-          <OgViolet size={54} />
-        </div>
         {textBlock(true)}
       </div>
     ),

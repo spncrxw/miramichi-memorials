@@ -96,7 +96,9 @@ export default async function Home({
           <FloralSpray height={185} flip />
         </div>
         <div className="rise rise-2 flex justify-center pb-3">
-          <VioletSprig size={44} />
+          <span className="sway-2">
+            <VioletSprig size={44} />
+          </span>
         </div>
         <h2 className="display rise rise-2 pb-2 text-2xl italic sm:text-[1.7rem]">
           Where the river remembers its people.

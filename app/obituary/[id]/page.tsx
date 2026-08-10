@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RiverLine } from "@/components/RiverLine";
-import { FloralSpray, GarlandDivider, VioletSprig } from "@/components/Flora";
+import { FloralSpray, GarlandDivider } from "@/components/Flora";
 import { ShareNotice } from "@/components/ShareNotice";
 import { Portrait } from "@/components/Portrait";
 import { getObituary } from "@/lib/db";
@@ -114,13 +114,6 @@ export default async function ObituaryPage({ params }: Props) {
                 sizes="(max-width: 640px) 208px, 224px"
                 priority
               />
-            </div>
-            {/* a violet laid across the corner of the frame */}
-            <div
-              aria-hidden="true"
-              className="absolute -top-6 -left-6 -rotate-[38deg] opacity-90"
-            >
-              <VioletSprig size={50} />
             </div>
           </div>
         </div>
