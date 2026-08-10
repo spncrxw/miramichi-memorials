@@ -395,6 +395,74 @@ html[data-contrast="high"] .sunset-sky {
   color: var(--paper-raised);
 }
 
+/* ------------------------------------------------------------------ */
+/* Print / Save as PDF: the notice as a clean memorial page — no site
+   chrome, no buttons, ink-friendly type. */
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body {
+    background: #fff !important;
+    background-image: none !important;
+    font-size: 11pt;
+  }
+  body::after {
+    display: none;
+  }
+  body > header,
+  body > footer,
+  .sunset-sky,
+  .skip-link,
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  main {
+    max-width: none;
+    padding: 0;
+  }
+  article {
+    padding-top: 0 !important;
+  }
+  /* Entrance animations never run on paper — show everything at rest. */
+  .rise,
+  .reveal-item,
+  .sky-dawn {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  .prose-obit {
+    font-size: 11.5pt;
+    line-height: 1.65;
+  }
+  .prose-obit a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .prose-obit p {
+    orphans: 3;
+    widows: 3;
+  }
+  .notice-card {
+    border-color: #9aa5a3;
+    box-shadow: none;
+  }
+  .portrait-tone img {
+    filter: none;
+  }
+  .portrait-frame,
+  dl {
+    break-inside: avoid;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

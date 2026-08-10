@@ -93,7 +93,12 @@ export default async function ObituaryPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: articleLd }}
       />
-      <div className="flex items-center justify-between">
+      {/* On paper the site chrome is gone — this line says where it came from. */}
+      <p className="print-only eyebrow pb-8 text-center">
+        Miramichi Memorials · Where the river remembers its people
+      </p>
+
+      <div className="no-print flex items-center justify-between">
         <Link href="/" className="eyebrow no-underline hover:underline">
           ← All notices
         </Link>
@@ -161,16 +166,17 @@ export default async function ObituaryPage({ params }: Props) {
 
       {/* wildflowers gathered at the foot of the notice */}
       <div className="relative">
-        <div className="pointer-events-none absolute -left-40 -top-24 hidden opacity-70 xl:block">
+        <div className="no-print pointer-events-none absolute -left-40 -top-24 hidden opacity-70 xl:block">
           <FloralSpray height={150} />
         </div>
-        <div className="pointer-events-none absolute -right-40 -top-24 hidden opacity-70 xl:block">
+        <div className="no-print pointer-events-none absolute -right-40 -top-24 hidden opacity-70 xl:block">
           <FloralSpray height={150} flip />
         </div>
         <GarlandDivider className="mt-12" />
         <ShareNotice
           title={`Obituary of ${o.name} — Miramichi Memorials`}
           url={`${siteUrl}/obituary/${o.id}`}
+          storyImagePath={`/obituary/${o.id}/story-image`}
           variant="full"
         />
         <RiverLine className="mt-8 opacity-70" stroke="var(--bronze)" />
@@ -182,7 +188,7 @@ export default async function ObituaryPage({ params }: Props) {
             href={o.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="display text-lg italic text-[var(--river)] underline"
+            className="no-print display text-lg italic text-[var(--river)] underline"
           >
             Visit {o.funeral_home} to offer condolences →
           </a>
