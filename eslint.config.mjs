@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Alchemy / OpenNext / wrangler build output and state:
+    ".alchemy/**",
+    ".open-next/**",
+    ".wrangler/**",
+    "dist/**",
   ]),
 ]);
 

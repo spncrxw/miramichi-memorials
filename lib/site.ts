@@ -1,8 +1,8 @@
 /** Canonical site origin — set NEXT_PUBLIC_SITE_URL when a custom domain exists. */
 export const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  (process.env.NODE_ENV === "production"
+    ? "https://miramichimemorials.ca"
     : "http://localhost:3000");
 
 export const siteName = "Miramichi Memorials";

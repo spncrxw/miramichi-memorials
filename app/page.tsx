@@ -10,7 +10,6 @@ import {
 } from "@/lib/db";
 import { fmtTimestamp } from "@/lib/format";
 import { lastSyncAt } from "@/lib/sync";
-import { refreshAfterResponse } from "@/lib/refresh";
 import { jsonLd, siteDescription, siteName, siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -49,8 +48,6 @@ export default async function Home({
 }: {
   searchParams: Promise<Search>;
 }) {
-  refreshAfterResponse();
-
   const params = await searchParams;
   const q = params.q?.trim() || undefined;
   const home = params.home?.trim() || undefined;

@@ -49,13 +49,15 @@ interface McgPage {
 export interface McgRecord {
   obituary: UpsertObituary | null; // null when the record is flagged private
   id: string;
+  customerId: number;
 }
 
-async function fetchPage(skip: number): Promise<McgPage> {
+async function fetchPage(skip: number, onlyPrivate = false): Promise<McgPage> {
   const params = new URLSearchParams();
   for (const cid of Object.keys(MCG_CUSTOMERS)) {
     params.append("customerId[$in][]", cid);
   }
+  if (onlyPrivate) params.set("private", "true");
   params.set("$limit", String(PAGE_SIZE));
   params.set("$skip", String(skip));
   params.set("$sort[createdAt]", "-1");
@@ -76,7 +78,7 @@ async function fetchPage(skip: number): Promise<McgPage> {
 function mapRecord(f: McgFuneral): McgRecord {
   const id = `mcg-${f.id}`;
   // Skip private records, and the occasional blank one with no name.
-  if (f.private || !f.deceasedName?.trim()) return { id, obituary: null };
+  if (f.private || !f.deceasedName?.trim()) return { id, customerId: f.customerId, obituary: null };
 
   const home =
     MCG_CUSTOMERS[f.customerId]?.name ??
@@ -95,6 +97,7 @@ function mapRecord(f: McgFuneral): McgRecord {
 
   return {
     id,
+    customerId: f.customerId,
     obituary: {
       id,
       source: "mcg",
@@ -132,5 +135,37 @@ export async function* mcgRecords(delayMs = 200): AsyncGenerator<McgRecord[]> {
     skip += page.data.length;
     if (skip >= page.total) return;
     await sleep(delayMs);
+  }
+}
+
+export interface McgPrivateRecord {
+  id: string;
+  customerId: number;
+  name: string;
+  passingDate: string | null;
+}
+
+/**
+ * Every record currently flagged private (a handful; one request). Lets any
+ * sync drop them, however far back in the feed they sit, and lets the Adams
+ * site scrape avoid republishing a notice the family withdrew.
+ */
+export async function mcgPrivateRecords(): Promise<McgPrivateRecord[]> {
+  const out: McgPrivateRecord[] = [];
+  let skip = 0;
+  for (;;) {
+    const page = await fetchPage(skip, true);
+    for (const f of page.data) {
+      if (!f.private) continue; // the filter is the API's; trust but verify
+      out.push({
+        id: `mcg-${f.id}`,
+        customerId: f.customerId,
+        name: f.deceasedName ?? "",
+        passingDate: toLocalDate(f.passingDate),
+      });
+    }
+    skip += page.data.length;
+    if (page.data.length === 0 || skip >= page.total) return out;
+    await sleep(500);
   }
 }

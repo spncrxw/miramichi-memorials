@@ -2,10 +2,9 @@ import { NextResponse } from "next/server";
 import { syncIfStale } from "@/lib/sync";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
 
-/** Vercel Cron target (crons issue GET requests). Idempotent and
- * staleness-guarded, so stray hits are harmless. */
+/** Called every 30 minutes by the cron Worker (cron/worker.ts) over a service
+ * binding. Idempotent and staleness-guarded, so stray hits are harmless. */
 export async function GET() {
   const result = await syncIfStale();
   return NextResponse.json(

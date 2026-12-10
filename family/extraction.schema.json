@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Obituary extraction (schema_version 1)",
+  "description": "One output file per shard: an array of these, one per input obituary, in input order.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "obituary_id",
+    "subject",
+    "relatives"
+  ],
+  "properties": {
+    "obituary_id": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "full_name",
+        "given_names",
+        "surname",
+        "maiden_name",
+        "nicknames",
+        "sex",
+        "birth_date",
+        "birth_place",
+        "death_date",
+        "death_place",
+        "residence",
+        "age"
+      ],
+      "properties": {
+        "full_name": {
+          "type": "string"
+        },
+        "given_names": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "surname": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maiden_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nicknames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sex": {
+          "enum": [
+            "M",
+            "F",
+            null
+          ]
+        },
+        "birth_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, YYYY-MM or YYYY"
+        },
+        "birth_place": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "death_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "death_place": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "residence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "age": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "relatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "name",
+          "given_names",
+          "surname",
+          "maiden_name",
+          "nicknames",
+          "sex",
+          "relation",
+          "relation_text",
+          "qualifier",
+          "deceased",
+          "residence",
+          "spouse_ref",
+          "via_ref"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^r[0-9]+$"
+          },
+          "name": {
+            "type": "string",
+            "description": "As written, with the subject's surname filled in when implied"
+          },
+          "given_names": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "surname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maiden_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nicknames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sex": {
+            "enum": [
+              "M",
+              "F",
+              null
+            ]
+          },
+          "relation": {
+            "enum": [
+              "spouse",
+              "partner",
+              "former_spouse",
+              "parent",
+              "child",
+              "sibling",
+              "grandparent",
+              "grandchild",
+              "great_grandparent",
+              "grandchild_in_law",
+              "great_grandchild",
+              "great_great_grandchild",
+              "parent_in_law",
+              "child_in_law",
+              "sibling_in_law",
+              "aunt_uncle",
+              "niece_nephew",
+              "great_aunt_uncle",
+              "grand_niece_nephew",
+              "cousin",
+              "godparent",
+              "godchild",
+              "other"
+            ]
+          },
+          "relation_text": {
+            "type": "string",
+            "description": "The obituary's own word, e.g. 'daughter-in-law'"
+          },
+          "qualifier": {
+            "enum": [
+              "step",
+              "half",
+              "adoptive",
+              "foster",
+              null
+            ]
+          },
+          "deceased": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "true if predeceased/late; false if survived by; null if unclear"
+          },
+          "residence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spouse_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ref of this relative's spouse/partner listed in the same obituary"
+          },
+          "via_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ref of the relative through whom this one connects (e.g. a grandchild's parent)"
+          }
+        }
+      }
+    }
+  }
+}

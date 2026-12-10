@@ -42,3 +42,10 @@ next-env.d.ts
 
 # local obituary cache
 /data/
+
+# alchemy / opennext
+/.alchemy/
+/.open-next/
+/.wrangler/
+/dist/
+/family/work/

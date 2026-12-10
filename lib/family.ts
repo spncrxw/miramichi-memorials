@@ -1,0 +1,583 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { memoTtl } from "@/lib/cache";
+
+/**
+ * Family-tree reads (migrations/0003_family_tree.sql). The tree is built by
+ * the extraction pipeline from obituary text; these queries only read it.
+ *
+ * A family view is a handful of indexed lookups around one person — their
+ * own edges, then one more hop out from their parents, children, spouses and
+ * siblings — never a walk over the whole graph.
+ */
+
+type SqlValue = string | number | null;
+
+async function getDb(): Promise<D1Database> {
+  const { env } = await getCloudflareContext({ async: true });
+  return env.DB;
+}
+
+async function all<T>(sql: string, args: SqlValue[] = []): Promise<T[]> {
+  const db = await getDb();
+  const res = await db.prepare(sql).bind(...args).all<T>();
+  return res.results;
+}
+
+async function one<T>(sql: string, args: SqlValue[] = []): Promise<T | null> {
+  const rows = await all<T>(sql, args);
+  return rows[0] ?? null;
+}
+
+/** D1 caps bound parameters per statement at 100. */
+const MAX_PARAMS = 90;
+
+function chunks<T>(items: T[], size = MAX_PARAMS): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+function placeholders(n: number): string {
+  return Array.from({ length: n }, () => "?").join(",");
+}
+
+// ---------------------------------------------------------------------------
+// rows
+
+export interface PersonRow {
+  id: string;
+  display_name: string;
+  given_names: string | null;
+  surname: string | null;
+  maiden_name: string | null;
+  nicknames: string | null; // JSON array of strings
+  sex: string | null;
+  birth_date: string | null;
+  birth_place: string | null;
+  death_date: string | null;
+  death_place: string | null;
+  residence: string | null;
+  is_deceased: number | null;
+  obituary_id: string | null;
+  updated_at: string;
+}
+
+export type RelType = "parent" | "spouse" | "sibling";
+export type Qualifier = "step" | "half" | "adoptive" | "former" | "partner";
+
+export interface RelationshipRow {
+  person_a: string;
+  person_b: string;
+  type: RelType;
+  qualifier: Qualifier | null;
+  confidence: number;
+  status: "confirmed" | "possible";
+  evidence: string; // JSON array of obituary ids
+}
+
+export function parseNicknames(p: Pick<PersonRow, "nicknames">): string[] {
+  if (!p.nicknames) return [];
+  try {
+    const v: unknown = JSON.parse(p.nicknames);
+    return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseEvidence(e: string): string[] {
+  try {
+    const v: unknown = JSON.parse(e);
+    return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// search and browse
+
+/** Escape a user query for FTS5 MATCH: quote each term, prefix-match the last. */
+function toFtsQuery(q: string): string {
+  const terms = q
+    .split(/\s+/)
+    .map((t) => t.replace(/["'*()]/g, "").trim())
+    .filter(Boolean);
+  if (terms.length === 0) return "";
+  return terms
+    .map((t, i) => (i === terms.length - 1 ? `"${t}"*` : `"${t}"`))
+    .join(" ");
+}
+
+export interface PeoplePage {
+  rows: PersonRow[];
+  total: number;
+  page: number;
+  perPage: number;
+}
+
+export async function searchPeople(
+  q: string,
+  page = 1,
+  perPage = 40
+): Promise<PeoplePage> {
+  const fts = toFtsQuery(q);
+  page = Math.max(1, page);
+  if (!fts) return { rows: [], total: 0, page, perPage };
+  const [count, rows] = await Promise.all([
+    one<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM people_fts WHERE people_fts MATCH ?",
+      [fts]
+    ),
+    all<PersonRow>(
+      `SELECT p.* FROM people_fts f JOIN people p ON p.rowid = f.rowid
+       WHERE people_fts MATCH ?
+       ORDER BY f.rank, p.display_name
+       LIMIT ? OFFSET ?`,
+      [fts, perPage, (page - 1) * perPage]
+    ),
+  ]);
+  return { rows, total: Number(count?.n ?? 0), page, perPage };
+}
+
+/** People known by a surname, or born with it (maiden name). */
+export async function listPeopleBySurname(
+  surname: string,
+  page = 1,
+  perPage = 60
+): Promise<PeoplePage> {
+  page = Math.max(1, page);
+  const where = "surname = ? COLLATE NOCASE OR maiden_name = ? COLLATE NOCASE";
+  const [count, rows] = await Promise.all([
+    one<{ n: number }>(`SELECT COUNT(*) AS n FROM people WHERE ${where}`, [
+      surname,
+      surname,
+    ]),
+    all<PersonRow>(
+      `SELECT * FROM people WHERE ${where}
+       ORDER BY given_names COLLATE NOCASE, birth_date, display_name
+       LIMIT ? OFFSET ?`,
+      [surname, surname, perPage, (page - 1) * perPage]
+    ),
+  ]);
+  return { rows, total: Number(count?.n ?? 0), page, perPage };
+}
+
+/** Surnames starting with one letter (an index range scan), with counts. */
+export async function listSurnames(
+  letter: string
+): Promise<{ surname: string; n: number }[]> {
+  const lo = letter.toLowerCase();
+  if (!/^[a-z]$/.test(lo)) return [];
+  const hi = String.fromCharCode(lo.charCodeAt(0) + 1);
+  const rows = await all<{ surname: string; n: number }>(
+    `SELECT MIN(surname) AS surname, COUNT(*) AS n FROM people
+     WHERE surname >= ? COLLATE NOCASE AND surname < ? COLLATE NOCASE
+     GROUP BY surname COLLATE NOCASE
+     ORDER BY surname COLLATE NOCASE
+     LIMIT 1000`,
+    [lo, hi]
+  );
+  return rows.map((r) => ({ surname: r.surname, n: Number(r.n) }));
+}
+
+async function countPeopleUncached(): Promise<number> {
+  const row = await one<{ n: number }>("SELECT COUNT(*) AS n FROM people");
+  return Number(row?.n ?? 0);
+}
+
+/** Cached: the tree grows when the pipeline runs, not per request. */
+export const countPeople = memoTtl(countPeopleUncached, 10 * 60 * 1000);
+
+// ---------------------------------------------------------------------------
+// one person
+
+export async function getPerson(id: string): Promise<PersonRow | null> {
+  return one<PersonRow>("SELECT * FROM people WHERE id = ?", [id]);
+}
+
+/** The person whose own obituary this is, if the tree has them. */
+export async function getPersonIdForObituary(obituaryId: string): Promise<string | null> {
+  const row = await one<{ id: string }>(
+    "SELECT id FROM people WHERE obituary_id = ? LIMIT 1",
+    [obituaryId]
+  );
+  return row?.id ?? null;
+}
+
+export interface PersonObituary {
+  obituary_id: string;
+  role: "subject" | "mentioned";
+  relation: string | null;
+  name: string;
+  funeral_home: string;
+  passing_date: string | null;
+  source_created_at: string | null;
+}
+
+/** Every obituary that names this person, newest first. */
+export async function listPersonObituaries(personId: string): Promise<PersonObituary[]> {
+  return all<PersonObituary>(
+    `SELECT po.obituary_id, po.role, po.relation, o.name, o.funeral_home,
+            o.passing_date, o.source_created_at
+     FROM person_obituaries po JOIN obituaries o ON o.id = po.obituary_id
+     WHERE po.person_id = ?
+     ORDER BY po.role = 'subject' DESC,
+              COALESCE(o.passing_date, substr(o.source_created_at, 1, 10)) DESC
+     LIMIT 200`,
+    [personId]
+  );
+}
+
+export interface OwnObituary {
+  id: string;
+  name: string;
+  funeral_home: string;
+  passing_date: string | null;
+  image_url: string | null;
+  image_id: string | null;
+  image_status: string | null;
+}
+
+export async function getOwnObituary(obituaryId: string): Promise<OwnObituary | null> {
+  return one<OwnObituary>(
+    `SELECT id, name, funeral_home, passing_date, image_url, image_id, image_status
+     FROM obituaries WHERE id = ?`,
+    [obituaryId]
+  );
+}
+
+export async function getObituaryTitles(
+  ids: string[]
+): Promise<Map<string, { id: string; name: string; passing_date: string | null }>> {
+  const found = new Map<string, { id: string; name: string; passing_date: string | null }>();
+  for (const chunk of chunks([...new Set(ids)])) {
+    const rows = await all<{ id: string; name: string; passing_date: string | null }>(
+      `SELECT id, name, passing_date FROM obituaries WHERE id IN (${placeholders(chunk.length)})`,
+      chunk
+    );
+    for (const r of rows) found.set(r.id, r);
+  }
+  return found;
+}
+
+async function getPeople(ids: string[]): Promise<Map<string, PersonRow>> {
+  const found = new Map<string, PersonRow>();
+  const lists = await Promise.all(
+    chunks([...new Set(ids)]).map((chunk) =>
+      all<PersonRow>(
+        `SELECT * FROM people WHERE id IN (${placeholders(chunk.length)})`,
+        chunk
+      )
+    )
+  );
+  for (const rows of lists) for (const r of rows) found.set(r.id, r);
+  return found;
+}
+
+/** Edges with any of `ids` on either end (each side uses its own index). */
+async function edgesTouching(ids: string[], types?: RelType[]): Promise<RelationshipRow[]> {
+  if (ids.length === 0) return [];
+  const typeFilter = types ? ` AND type IN (${placeholders(types.length)})` : "";
+  const idChunks = chunks([...new Set(ids)], MAX_PARAMS - (types?.length ?? 0));
+  const queries = idChunks.flatMap((chunk) =>
+    (["person_a", "person_b"] as const).map((col) =>
+      all<RelationshipRow>(
+        `SELECT * FROM relationships
+         WHERE ${col} IN (${placeholders(chunk.length)})${typeFilter}
+         LIMIT 2000`,
+        [...chunk, ...(types ?? [])]
+      )
+    )
+  );
+  const seen = new Set<string>();
+  const out: RelationshipRow[] = [];
+  for (const rows of await Promise.all(queries)) {
+    for (const r of rows) {
+      const key = `${r.person_a}|${r.person_b}|${r.type}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(r);
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// family view
+
+export type Relation =
+  | "grandparent"
+  | "parent"
+  | "spouse"
+  | "sibling"
+  | "child"
+  | "grandchild";
+
+export interface Relative {
+  person: PersonRow;
+  relation: Relation;
+  /** step / half / adoptive / former / partner, from the edges on the path. */
+  qualifier: Qualifier | null;
+  /** True when any link on the path is only a possible match. */
+  possible: boolean;
+  /** True for siblings inferred from a shared parent rather than stated. */
+  inferred: boolean;
+  /** The relative in between: the parent of a grandparent link, the child of a grandchild link. */
+  via: string | null;
+  /** Obituary ids supporting the links on the path. */
+  evidence: string[];
+}
+
+/** An edge between two people who are both shown in the family view. */
+export interface FamilyLink {
+  from: string;
+  to: string;
+  type: RelType;
+  qualifier: Qualifier | null;
+  possible: boolean;
+}
+
+export interface FamilyView {
+  person: PersonRow;
+  grandparents: Relative[];
+  parents: Relative[];
+  spouses: Relative[];
+  siblings: Relative[];
+  children: Relative[];
+  grandchildren: Relative[];
+  links: FamilyLink[];
+}
+
+interface Step {
+  id: string;
+  qualifier: Qualifier | null;
+  possible: boolean;
+  evidence: string[];
+}
+
+function stepOf(edge: RelationshipRow, other: string): Step {
+  return {
+    id: other,
+    qualifier: edge.qualifier,
+    possible: edge.status !== "confirmed",
+    evidence: parseEvidence(edge.evidence),
+  };
+}
+
+/** Combine two links into one two-step relation (grandparent, grandchild). */
+function chain(a: Step, b: Step): Omit<Step, "id"> {
+  // A step- or adoptive link anywhere makes the whole relation step/adoptive.
+  const q =
+    a.qualifier === "step" || b.qualifier === "step"
+      ? "step"
+      : a.qualifier === "adoptive" || b.qualifier === "adoptive"
+        ? "adoptive"
+        : null;
+  return {
+    qualifier: q,
+    possible: a.possible || b.possible,
+    evidence: [...new Set([...a.evidence, ...b.evidence])],
+  };
+}
+
+/** Better = confirmed, then unqualified. */
+function rank(r: { possible: boolean; qualifier: Qualifier | null }): number {
+  return (r.possible ? 2 : 0) + (r.qualifier ? 1 : 0);
+}
+
+const SPOUSE_ORDER: Record<string, number> = { "": 0, partner: 1, former: 2 };
+
+function byBirth(a: PersonRow, b: PersonRow): number {
+  const ad = a.birth_date ?? "9999";
+  const bd = b.birth_date ?? "9999";
+  return ad === bd ? a.display_name.localeCompare(b.display_name) : ad < bd ? -1 : 1;
+}
+
+export async function getFamilyView(id: string): Promise<FamilyView | null> {
+  const person = await getPerson(id);
+  if (!person) return null;
+
+  // Ring 1: everyone linked to the person directly.
+  const own = await edgesTouching([id]);
+  const parents = new Map<string, Step>();
+  const children = new Map<string, Step>();
+  const spouses = new Map<string, Step>();
+  const statedSiblings = new Map<string, Step>();
+  for (const e of own) {
+    const other = e.person_a === id ? e.person_b : e.person_a;
+    if (other === id) continue;
+    const step = stepOf(e, other);
+    if (e.type === "parent") {
+      (e.person_b === id ? parents : children).set(other, step);
+    } else if (e.type === "spouse") {
+      spouses.set(other, step);
+    } else if (e.type === "sibling") {
+      statedSiblings.set(other, step);
+    }
+  }
+
+  // Ring 2: parent edges around the parents (grandparents, siblings by a
+  // shared parent) and children (grandchildren), plus spouse edges among
+  // ring 1 for the couples in the diagram.
+  const ring1 = [...parents.keys(), ...children.keys(), ...spouses.keys(), ...statedSiblings.keys()];
+  const around = await edgesTouching(ring1);
+
+  const grandparents = new Map<string, Step & { via: string }>();
+  const grandchildren = new Map<string, Step & { via: string }>();
+  const siblingsByParent = new Map<string, { via: Step; edge: Step }[]>();
+
+  for (const e of around) {
+    if (e.type !== "parent") continue;
+    // grandparent: parent of a parent
+    const viaParent = parents.get(e.person_b);
+    if (viaParent && e.person_a !== id) {
+      const step = stepOf(e, e.person_a);
+      const c = { ...chain(step, viaParent), id: e.person_a, via: e.person_b };
+      const prev = grandparents.get(e.person_a);
+      if (!prev || rank(c) < rank(prev)) grandparents.set(e.person_a, c);
+    }
+    // sibling: another child of a parent
+    const sharedParent = parents.get(e.person_a);
+    if (sharedParent && e.person_b !== id) {
+      const list = siblingsByParent.get(e.person_b) ?? [];
+      list.push({ via: sharedParent, edge: stepOf(e, e.person_b) });
+      siblingsByParent.set(e.person_b, list);
+    }
+    // grandchild: child of a child
+    const viaChild = children.get(e.person_a);
+    if (viaChild && e.person_b !== id) {
+      const step = stepOf(e, e.person_b);
+      const c = { ...chain(viaChild, step), id: e.person_b, via: e.person_a };
+      const prev = grandchildren.get(e.person_b);
+      if (!prev || rank(c) < rank(prev)) grandchildren.set(e.person_b, c);
+    }
+  }
+
+  // Inferred siblings need their own parents to tell full from half.
+  const inferredIds = [...siblingsByParent.keys()].filter((s) => !statedSiblings.has(s));
+  const [siblingParentEdges, gpSpouseEdges] = await Promise.all([
+    inferredIds.length
+      ? edgesTouching(inferredIds, ["parent"])
+      : Promise.resolve([] as RelationshipRow[]),
+    edgesTouching([...grandparents.keys()], ["spouse"]),
+  ]);
+  const parentsOf = new Map<string, Set<string>>();
+  for (const e of siblingParentEdges) {
+    if (e.type !== "parent") continue;
+    const set = parentsOf.get(e.person_b) ?? new Set<string>();
+    set.add(e.person_a);
+    parentsOf.set(e.person_b, set);
+  }
+
+  const siblings = new Map<string, Step & { inferred: boolean }>();
+  for (const [sid, step] of statedSiblings) siblings.set(sid, { ...step, inferred: false });
+  for (const [sid, paths] of siblingsByParent) {
+    if (siblings.has(sid)) continue;
+    const anyStep = paths.some(
+      (p) => p.via.qualifier === "step" || p.edge.qualifier === "step"
+    );
+    const possible = paths.every((p) => p.via.possible || p.edge.possible);
+    const theirs = parentsOf.get(sid) ?? new Set<string>();
+    const shared = new Set(paths.map((p) => p.via.id));
+    // Half: each has a known parent the other doesn't.
+    const half =
+      [...theirs].some((p) => !parents.has(p)) && [...parents.keys()].some((p) => !shared.has(p));
+    siblings.set(sid, {
+      id: sid,
+      qualifier: anyStep ? "step" : half ? "half" : null,
+      possible,
+      evidence: [...new Set(paths.flatMap((p) => [...p.via.evidence, ...p.edge.evidence]))],
+      inferred: true,
+    });
+  }
+
+  // Each person appears once, in their closest relation.
+  const placed = new Set<string>([id]);
+  const claim = <T extends Step>(m: Map<string, T>) => {
+    for (const k of [...m.keys()]) {
+      if (placed.has(k)) m.delete(k);
+      else placed.add(k);
+    }
+  };
+  claim(parents);
+  claim(spouses);
+  claim(children);
+  claim(siblings);
+  claim(grandparents);
+  claim(grandchildren);
+
+  const people = await getPeople([...placed]);
+  const rel = (
+    relation: Relation,
+    s: Step & { via?: string; inferred?: boolean }
+  ): Relative | null => {
+    const p = people.get(s.id);
+    if (!p) return null;
+    return {
+      person: p,
+      relation,
+      qualifier: s.qualifier,
+      possible: s.possible,
+      inferred: s.inferred ?? false,
+      via: s.via ?? null,
+      evidence: s.evidence,
+    };
+  };
+  const build = (relation: Relation, m: Map<string, Step & { via?: string; inferred?: boolean }>) =>
+    [...m.values()].map((s) => rel(relation, s)).filter((r): r is Relative => r !== null);
+
+  // Birth parents first (father, mother), then step-parents and possibles.
+  const parentList = build("parent", parents).sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      (a.person.sex === "M" ? 0 : a.person.sex === "F" ? 1 : 2) -
+        (b.person.sex === "M" ? 0 : b.person.sex === "F" ? 1 : 2) ||
+      byBirth(a.person, b.person)
+  );
+  const parentOrder = new Map(parentList.map((r, i) => [r.person.id, i]));
+  const childList = build("child", children).sort((a, b) => byBirth(a.person, b.person));
+  const childOrder = new Map(childList.map((r, i) => [r.person.id, i]));
+
+  const view: FamilyView = {
+    person,
+    parents: parentList,
+    grandparents: build("grandparent", grandparents).sort(
+      (a, b) =>
+        (parentOrder.get(a.via ?? "") ?? 0) - (parentOrder.get(b.via ?? "") ?? 0) ||
+        (a.person.sex === "M" ? 0 : 1) - (b.person.sex === "M" ? 0 : 1) ||
+        byBirth(a.person, b.person)
+    ),
+    spouses: build("spouse", spouses).sort(
+      (a, b) =>
+        (SPOUSE_ORDER[a.qualifier ?? ""] ?? 3) - (SPOUSE_ORDER[b.qualifier ?? ""] ?? 3) ||
+        rank(a) - rank(b) ||
+        byBirth(a.person, b.person)
+    ),
+    siblings: build("sibling", siblings).sort((a, b) => byBirth(a.person, b.person)),
+    children: childList,
+    grandchildren: build("grandchild", grandchildren).sort(
+      (a, b) =>
+        (childOrder.get(a.via ?? "") ?? 0) - (childOrder.get(b.via ?? "") ?? 0) ||
+        byBirth(a.person, b.person)
+    ),
+    links: [],
+  };
+
+  // Links among the people shown, for drawing the diagram.
+  const seen = new Set<string>();
+  for (const e of [...own, ...around, ...siblingParentEdges, ...gpSpouseEdges]) {
+    const key = `${e.person_a}|${e.person_b}|${e.type}`;
+    if (seen.has(key) || !placed.has(e.person_a) || !placed.has(e.person_b)) continue;
+    seen.add(key);
+    view.links.push({
+      from: e.person_a,
+      to: e.person_b,
+      type: e.type,
+      qualifier: e.qualifier,
+      possible: e.status !== "confirmed",
+    });
+  }
+  return view;
+}

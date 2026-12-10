@@ -23,55 +23,72 @@ private later. Enriched text is never clobbered by a re-sync of the bare feed.
 
 ## Storage
 
-SQLite via `@libsql/client`, in one of two modes:
-
-- **Local file** (default): `data/memorials.db`, created on first run, gitignored.
-- **Hosted (Turso)**: set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Same
-  schema, same code — this is the mode for Vercel, where the filesystem is
-  ephemeral.
+Cloudflare D1 (SQLite), bound to the site Worker as `DB`. The schema lives in
+`migrations/` and is applied by Alchemy on deploy. The primary is pinned to
+eastern North America (`enam`), the closest D1 location to New Brunswick.
 
 Full-text search over names and obituary text (SQLite FTS5); obituary HTML is
 sanitized on ingest.
 
 ## Auto-fetch
 
-- **Everywhere**: page views schedule a post-response staleness check
-  (`next/server` `after()`); if the cache is older than 30 minutes, an
-  incremental sync runs in the background (~2s — it re-checks the newest
-  records of each feed and stops when nothing new appears). An empty database
-  triggers a full backfill automatically.
-- **Local / self-hosted**: `instrumentation.ts` also starts an interval
-  scheduler (checks every 5 minutes).
-- **Vercel**: `vercel.json` adds a daily cron backstop (`/api/cron`) for
-  zero-traffic days. The interval scheduler is disabled there.
+A small cron Worker (`cron/worker.ts`) fires every 30 minutes and calls the
+site's `/api/cron` over a service binding. That endpoint runs an incremental
+sync when the cache is older than 30 minutes (~2s — it re-checks the newest
+records of each feed and stops when nothing new appears). An empty database
+triggers a full backfill automatically.
+
 - `GET /api/sync` reports cache status; `POST /api/sync` forces a refresh.
 
 ## Running locally
 
 ```bash
-npm install
-npm run dev         # first page view kicks off the initial backfill
+bun install
+bun run dev         # alchemy dev: next dev at localhost:1338 with an emulated local D1
 ```
 
-Or seed up front:
+The local database starts empty; `curl -X POST localhost:1338/api/sync` fills
+it (the first run is a full backfill and takes a while).
+
+## Deploying to Cloudflare
+
+Production: **https://miramichimemorials.ca** (SPNCR Co. account; the zone's
+DNS is on Cloudflare, and the domain is attached to the site Worker). Infrastructure is declared in `alchemy.run.ts`: the D1 database, the
+Next.js site Worker (built with OpenNext), and the cron Worker.
 
 ```bash
-npm run sync        # incremental (full backfill on first run)
-npm run sync:full   # complete re-fetch + full enrichment sweep
+bun run deploy      # alchemy deploy --stage prod --profile spncr --yes
 ```
 
-## Deploying to Vercel
+Other stages (`bun alchemy deploy --stage <name> --profile spncr --yes`) get
+their own database and Workers with derived names.
 
-Production: **https://miramichi-memorials.vercel.app** (project
-`miramichi-memorials`, database on Turso in `aws-eu-west-1`).
+Next.js is pinned to 16.4.x: Next 16.5's manifest format breaks the OpenNext
+release Alchemy pins (`@opennextjs/cloudflare` 1.20.13) with
+`ReferenceError: e is not defined` on every request.
 
-1. Create a database on [Turso](https://turso.tech) (free tier is plenty):
-   `turso db create memorials`, then grab the URL and an auth token.
-2. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project.
-3. Seed it from your machine (fast, and avoids a long first request):
-   `TURSO_DATABASE_URL=… TURSO_AUTH_TOKEN=… npm run sync:full`
-4. `vercel deploy` (or connect the repo). The daily cron in `vercel.json` and
-   per-visit refresh keep it current from there.
+## Family tree
+
+`/family-tree` and `/person/<id>` show a person graph built from the
+obituaries' text (tables in `migrations/0003_family_tree.sql`). The pipeline
+lives in `family/` and runs offline:
+
+1. **Extraction** (`family/EXTRACTION.md`, schema `family/extraction.schema.json`):
+   Claude Code agents read 50-obituary shards from a queue
+   (`family/claim.py`, checked by `family/validate.py`) and write the subject
+   plus every named relative. `family/supervise.py` keeps a pool of short-lived
+   herdr agents running per machine (`FAMILY_JOB=burial|adjudicate` runs the
+   other queues).
+2. **Resolution** (`family/resolver/`, see its README): merges duplicate
+   notices and the same person named in different obituaries, scores each
+   merge, and writes `people`, `person_obituaries` and `relationships` as
+   `family/work/resolved.sql` for D1. Links scoring 0.5–0.85 are shown as
+   "possible".
+3. **Judging** (`family/ADJUDICATION.md`): uncertain matches go to agents;
+   their decisions are read back on the next resolver run.
+
+Everyone is shown, living or not; people named only as survivors are
+"status unknown", never "living".
 
 ## Design & accessibility
 

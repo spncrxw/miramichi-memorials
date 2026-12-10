@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ObituaryRow } from "@/lib/db";
 import { excerpt, fmtDate, yearRange } from "@/lib/format";
 import { Portrait } from "@/components/Portrait";
+import { portraitSrc } from "@/lib/images";
 
 export function NoticeCard({ o, priority = false }: { o: ObituaryRow; priority?: boolean }) {
   const date = fmtDate(o.passing_date) ?? fmtDate(o.source_created_at);
@@ -14,7 +15,7 @@ export function NoticeCard({ o, priority = false }: { o: ObituaryRow; priority?:
       <div className="portrait-tone relative aspect-[4/5] w-full overflow-hidden border-b border-[var(--hairline)]">
         <Portrait
           name={o.name}
-          imageUrl={o.image_url}
+          imageUrl={portraitSrc(o, "mmcard")}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           priority={priority}
         />

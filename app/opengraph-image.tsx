@@ -8,6 +8,9 @@ import {
   OG_SIZE,
 } from "@/lib/og";
 
+// Rendered per request so the archive stats stay live (a build-time render
+// would bake in whatever the build could see).
+export const dynamic = "force-dynamic";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 export const alt =
