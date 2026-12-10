@@ -1,16 +1,13 @@
 import type { MetadataRoute } from "next";
-import { getDb } from "@/lib/db";
+import { listCemeteries } from "@/lib/cemetery";
+import { listSitemapEntries } from "@/lib/db";
 import { siteUrl } from "@/lib/site";
 
-export const revalidate = 86400; // refresh daily as new notices arrive
+// Read from D1 per request: a build-time sitemap would never see new notices.
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const db = await getDb();
-  const rows = (
-    await db.execute(
-      "SELECT id, last_synced_at FROM obituaries ORDER BY COALESCE(passing_date, substr(source_created_at,1,10)) DESC"
-    )
-  ).rows as unknown as { id: string; last_synced_at: string }[];
+  const [rows, cemeteries] = await Promise.all([listSitemapEntries(), listCemeteries()]);
 
   return [
     {
@@ -18,6 +15,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "hourly",
       priority: 1,
     },
+    { url: `${siteUrl}/family-tree`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${siteUrl}/cemeteries`, changeFrequency: "weekly", priority: 0.6 },
+    ...cemeteries.map((c) => ({
+      url: `${siteUrl}/cemetery/${c.slug}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.5,
+    })),
     ...rows.map((r) => ({
       url: `${siteUrl}/obituary/${r.id}`,
       lastModified: r.last_synced_at ? new Date(r.last_synced_at) : undefined,

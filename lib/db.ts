@@ -1,12 +1,25 @@
-import { createClient, type Client, type InArgs } from "@libsql/client";
-import path from "node:path";
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { memoTtl } from "@/lib/cache";
 
 /**
- * Storage: SQLite either as a local file (development / self-hosted) or a
- * hosted Turso database (Vercel). Set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN
- * to use the hosted mode; otherwise data/memorials.db is used.
+ * Storage: Cloudflare D1, bound to the Worker as `DB` (see alchemy.run.ts).
+ * The schema lives in migrations/, applied by Alchemy on deploy and emulated
+ * locally by `alchemy dev`.
  */
+
+type SqlValue = string | number | null;
+type InArgs = SqlValue[];
+
+interface Statement {
+  sql: string;
+  args: InArgs;
+}
+
+interface RunResult {
+  rowsAffected: number;
+  lastInsertRowid: number;
+}
 
 export interface ObituaryRow {
   id: string;
@@ -28,142 +41,25 @@ export interface ObituaryRow {
   source_created_at: string | null;
   enriched_at: string | null;
   enrich_status: string | null;
+  image_id: string | null;
+  image_status: string | null;
   first_seen_at: string;
   last_synced_at: string;
 }
 
-declare global {
-  var __memorialsDb: Client | undefined;
-  var __memorialsDbReady: Promise<void> | undefined;
+async function getDb(): Promise<D1Database> {
+  const { env } = await getCloudflareContext({ async: true });
+  return env.DB;
 }
 
-function makeClient(): Client {
-  const url = process.env.TURSO_DATABASE_URL;
-  if (url) {
-    return createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
-  }
-  const file = path.join(process.cwd(), "data", "memorials.db");
-  return createClient({ url: `file:${file}` });
-}
-
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS obituaries (
-    id TEXT PRIMARY KEY,
-    source TEXT NOT NULL,
-    source_id TEXT NOT NULL,
-    name TEXT NOT NULL,
-    funeral_home TEXT NOT NULL,
-    image_url TEXT,
-    body_html TEXT,
-    body_text TEXT,
-    birth_date TEXT,
-    passing_date TEXT,
-    funeral_date TEXT,
-    funeral_time TEXT,
-    service_location TEXT,
-    resting TEXT,
-    visitation TEXT,
-    source_url TEXT,
-    source_created_at TEXT,
-    enriched_at TEXT,
-    enrich_status TEXT,
-    first_seen_at TEXT NOT NULL,
-    last_synced_at TEXT NOT NULL
-  )`,
-  `CREATE INDEX IF NOT EXISTS idx_obit_passing ON obituaries(passing_date DESC)`,
-  `CREATE INDEX IF NOT EXISTS idx_obit_created ON obituaries(source_created_at DESC)`,
-  `CREATE INDEX IF NOT EXISTS idx_obit_home ON obituaries(funeral_home)`,
-  // Matches the listing ORDER BY exactly, so browse pages read a few index
-  // entries instead of sorting every full row.
-  `CREATE INDEX IF NOT EXISTS idx_obit_effective
-     ON obituaries(COALESCE(passing_date, substr(source_created_at, 1, 10)) DESC, name ASC)`,
-  `CREATE VIRTUAL TABLE IF NOT EXISTS obituaries_fts USING fts5(
-    name, body_text,
-    content='obituaries',
-    content_rowid='rowid',
-    tokenize='unicode61 remove_diacritics 2'
-  )`,
-  `CREATE TRIGGER IF NOT EXISTS obituaries_ai AFTER INSERT ON obituaries BEGIN
-    INSERT INTO obituaries_fts(rowid, name, body_text)
-    VALUES (new.rowid, new.name, new.body_text);
-  END`,
-  `CREATE TRIGGER IF NOT EXISTS obituaries_ad AFTER DELETE ON obituaries BEGIN
-    INSERT INTO obituaries_fts(obituaries_fts, rowid, name, body_text)
-    VALUES ('delete', old.rowid, old.name, old.body_text);
-  END`,
-  `CREATE TRIGGER IF NOT EXISTS obituaries_au AFTER UPDATE ON obituaries BEGIN
-    INSERT INTO obituaries_fts(obituaries_fts, rowid, name, body_text)
-    VALUES ('delete', old.rowid, old.name, old.body_text);
-    INSERT INTO obituaries_fts(rowid, name, body_text)
-    VALUES (new.rowid, new.name, new.body_text);
-  END`,
-  `CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS sync_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    started_at TEXT NOT NULL,
-    finished_at TEXT,
-    mode TEXT NOT NULL,
-    added INTEGER DEFAULT 0,
-    updated INTEGER DEFAULT 0,
-    error TEXT
-  )`,
-];
-
-/** Columns added after the first release; applied idempotently for databases
- * created before they existed. */
-const COLUMN_MIGRATIONS = [
-  `ALTER TABLE obituaries ADD COLUMN birth_date TEXT`,
-  `ALTER TABLE obituaries ADD COLUMN enriched_at TEXT`,
-  `ALTER TABLE obituaries ADD COLUMN enrich_status TEXT`,
-];
-
-async function ensureSchema(client: Client) {
-  if (!process.env.TURSO_DATABASE_URL) {
-    // Local file mode: several processes (dev server, CLI sync) may write
-    // concurrently; wait for locks instead of failing with SQLITE_BUSY.
-    await client.execute("PRAGMA busy_timeout = 10000");
-  }
-  // One cheap probe instead of ~13 DDL round trips on every cold start: the
-  // enrich columns and the listing-sort index are the newest schema objects —
-  // when both exist, everything older does too.
-  try {
-    const probe = await client.batch(
-      [
-        "SELECT enrich_status FROM obituaries LIMIT 1",
-        "SELECT 1 FROM sqlite_master WHERE name = 'idx_obit_effective'",
-      ],
-      "read"
-    );
-    if (probe[1].rows.length > 0) return;
-  } catch {
-    // Missing table or column — fall through to the full DDL below.
-  }
-  for (const sql of SCHEMA) {
-    await client.execute(sql);
-  }
-  for (const sql of COLUMN_MIGRATIONS) {
-    try {
-      await client.execute(sql);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (!/duplicate column/i.test(msg)) throw e;
-    }
-  }
-}
-
-export async function getDb(): Promise<Client> {
-  if (!globalThis.__memorialsDb) {
-    globalThis.__memorialsDb = makeClient();
-    globalThis.__memorialsDbReady = ensureSchema(globalThis.__memorialsDb);
-  }
-  await globalThis.__memorialsDbReady;
-  return globalThis.__memorialsDb;
+function prepare(db: D1Database, sql: string, args: InArgs): D1PreparedStatement {
+  return db.prepare(sql).bind(...args);
 }
 
 async function all<T>(sql: string, args: InArgs = []): Promise<T[]> {
   const db = await getDb();
-  const res = await db.execute({ sql, args });
-  return res.rows as unknown as T[];
+  const res = await prepare(db, sql, args).all<T>();
+  return res.results;
 }
 
 async function one<T>(sql: string, args: InArgs = []): Promise<T | null> {
@@ -171,10 +67,21 @@ async function one<T>(sql: string, args: InArgs = []): Promise<T | null> {
   return rows[0] ?? null;
 }
 
-export async function run(sql: string, args: InArgs = []) {
+export async function run(sql: string, args: InArgs = []): Promise<RunResult> {
   const db = await getDb();
-  return db.execute({ sql, args });
+  const res = await prepare(db, sql, args).run();
+  return { rowsAffected: res.meta.changes, lastInsertRowid: res.meta.last_row_id };
 }
+
+/** Run several writes in one round trip, as a single implicit transaction. */
+async function batch(stmts: Statement[]): Promise<void> {
+  if (stmts.length === 0) return;
+  const db = await getDb();
+  await db.batch(stmts.map((s) => prepare(db, s.sql, s.args)));
+}
+
+/** D1 caps bound parameters per statement at 100. */
+const MAX_PARAMS = 90;
 
 // ---------------------------------------------------------------------------
 // sync state
@@ -220,13 +127,33 @@ export interface UpsertObituary {
 export async function getObituariesByIds(
   ids: string[]
 ): Promise<Map<string, ObituaryRow>> {
-  if (ids.length === 0) return new Map();
-  const placeholders = ids.map(() => "?").join(",");
-  const rows = await all<ObituaryRow>(
-    `SELECT * FROM obituaries WHERE id IN (${placeholders})`,
-    ids
-  );
-  return new Map(rows.map((r) => [r.id, r]));
+  const found = new Map<string, ObituaryRow>();
+  for (let i = 0; i < ids.length; i += MAX_PARAMS) {
+    const chunk = ids.slice(i, i + MAX_PARAMS);
+    const placeholders = chunk.map(() => "?").join(",");
+    const rows = await all<ObituaryRow>(
+      `SELECT * FROM obituaries WHERE id IN (${placeholders})`,
+      chunk
+    );
+    for (const r of rows) found.set(r.id, r);
+  }
+  return found;
+}
+
+/**
+ * SET fragment that forgets the stored portrait when image_url changes, so the
+ * next sync copies the new one into Cloudflare Images (or shows initials when
+ * the source dropped its photo). SET expressions read the row's old values.
+ * Bind with portraitResetArgs.
+ */
+const RESET_PORTRAIT_IF_CHANGED = `
+  image_status = CASE WHEN ? THEN image_status ELSE NULL END,
+  image_id = CASE WHEN ? THEN image_id ELSE NULL END`;
+
+/** `keepIfNull`: the statement leaves image_url alone when the new value is NULL. */
+function portraitResetArgs(url: string | null, existing: string | null, keepIfNull = false) {
+  const unchanged = (keepIfNull && url === null) || url === existing ? 1 : 0;
+  return [unchanged, unchanged];
 }
 
 const UPSERT_FIELDS = [
@@ -287,10 +214,9 @@ export interface BatchResult {
 export async function upsertObituaries(
   records: UpsertObituary[]
 ): Promise<BatchResult> {
-  const db = await getDb();
   const existing = await getObituariesByIds(records.map((r) => r.id));
   const now = new Date().toISOString();
-  const stmts: { sql: string; args: InArgs }[] = [];
+  const stmts: Statement[] = [];
   const result: BatchResult = { added: 0, updated: 0, unchanged: 0 };
 
   for (const rec of records) {
@@ -324,19 +250,21 @@ export async function upsertObituaries(
         name = ?, funeral_home = ?, image_url = ?, body_html = ?, body_text = ?,
         birth_date = ?, passing_date = ?, funeral_date = ?, funeral_time = ?,
         service_location = ?, resting = ?, visitation = ?, source_url = ?,
-        source_created_at = ?, last_synced_at = ?
+        source_created_at = ?, last_synced_at = ?,
+        ${RESET_PORTRAIT_IF_CHANGED}
       WHERE id = ?`,
       args: [
         merged.name, merged.funeral_home, merged.image_url, merged.body_html,
         merged.body_text, merged.birth_date, merged.passing_date,
         merged.funeral_date, merged.funeral_time, merged.service_location,
         merged.resting, merged.visitation, merged.source_url,
-        merged.source_created_at, now, rec.id,
+        merged.source_created_at, now,
+        ...portraitResetArgs(merged.image_url, prev.image_url), rec.id,
       ],
     });
   }
 
-  if (stmts.length > 0) await db.batch(stmts, "write");
+  await batch(stmts);
   return result;
 }
 
@@ -366,11 +294,14 @@ export async function applyEnrichment(
       source_url = COALESCE(?, source_url),
       image_url = COALESCE(?, image_url),
       birth_date = COALESCE(?, birth_date),
-      enriched_at = ?, enrich_status = 'done', last_synced_at = ?
+      enriched_at = ?, enrich_status = 'done', last_synced_at = ?,
+      ${RESET_PORTRAIT_IF_CHANGED}
     WHERE id = ?`,
     [
       fields.body_html, fields.body_text, fields.source_url ?? null,
-      fields.image_url ?? null, fields.birth_date ?? null, now, now, id,
+      fields.image_url ?? null, fields.birth_date ?? null, now, now,
+      // Enrichment only supplies image_url when the row had none.
+      ...portraitResetArgs(fields.image_url ?? null, null, true), id,
     ]
   );
 }
@@ -454,7 +385,8 @@ export async function listObituaries(opts: ListOptions = {}): Promise<ListResult
     o.image_url, NULL AS body_html, substr(o.body_text, 1, 300) AS body_text,
     o.birth_date, o.passing_date, o.funeral_date, o.funeral_time,
     o.service_location, o.resting, o.visitation, o.source_url,
-    o.source_created_at, o.enriched_at, o.enrich_status, o.first_seen_at,
+    o.source_created_at, o.enriched_at, o.enrich_status, o.image_id,
+    o.image_status, o.first_seen_at,
     o.last_synced_at`;
 
   const [totalRow, rows] = await Promise.all([
@@ -466,6 +398,14 @@ export async function listObituaries(opts: ListOptions = {}): Promise<ListResult
   ]);
 
   return { rows, total: Number(totalRow?.n ?? 0), page, perPage };
+}
+
+export async function listSitemapEntries(): Promise<
+  { id: string; last_synced_at: string }[]
+> {
+  return all<{ id: string; last_synced_at: string }>(
+    `SELECT id, last_synced_at FROM obituaries o ORDER BY ${EFFECTIVE_DATE} DESC`
+  );
 }
 
 export async function getObituary(id: string): Promise<ObituaryRow | null> {
@@ -539,4 +479,43 @@ export async function rowsNeedingEnrichment(
      LIMIT ?`,
     [funeralHome, sinceDate, limit]
   );
+}
+
+// ---------------------------------------------------------------------------
+// portraits (Cloudflare Images)
+
+/** Rows whose portrait hasn't been copied to Cloudflare Images yet. */
+export async function rowsNeedingPortrait(
+  limit: number,
+  retryFailed: boolean
+): Promise<Pick<ObituaryRow, "id" | "name" | "funeral_home" | "image_url" | "source_url">[]> {
+  return all(
+    `SELECT id, name, funeral_home, image_url, source_url FROM obituaries
+     WHERE image_url IS NOT NULL
+       AND (image_status IS NULL ${retryFailed ? "OR image_status = 'failed'" : ""})
+     ORDER BY first_seen_at DESC
+     LIMIT ?`,
+    [limit]
+  );
+}
+
+/** How many different people share this image URL (stock images are shared). */
+export async function distinctNamesUsingImage(url: string): Promise<number> {
+  const row = await one<{ n: number }>(
+    "SELECT COUNT(DISTINCT name) AS n FROM obituaries WHERE image_url = ?",
+    [url]
+  );
+  return Number(row?.n ?? 0);
+}
+
+export async function setPortrait(
+  id: string,
+  status: "stored" | "placeholder" | "failed",
+  imageId: string | null
+) {
+  await run("UPDATE obituaries SET image_status = ?, image_id = ? WHERE id = ?", [
+    status,
+    imageId,
+    id,
+  ]);
 }

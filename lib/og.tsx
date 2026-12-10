@@ -54,7 +54,11 @@ export async function loadPortraitDataUri(
   if (!url) return null;
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": "MiramichiMemorials/1.0 (share card)" },
+      // Satori only reads JPEG/PNG; stop Cloudflare Images negotiating WebP/AVIF.
+      headers: {
+        "User-Agent": "MiramichiMemorials/1.0 (share card)",
+        Accept: "image/jpeg,image/png",
+      },
     });
     if (!res.ok) return null;
     const ct = res.headers.get("content-type") ?? "";

@@ -5,11 +5,14 @@ import { RiverLine } from "@/components/RiverLine";
 import { FloralSpray, GarlandDivider } from "@/components/Flora";
 import { ShareNotice } from "@/components/ShareNotice";
 import { Portrait } from "@/components/Portrait";
+import { RestingPlace } from "@/app/cemetery/_components/RestingPlace";
+import { describeResting, getBurial } from "@/lib/cemetery";
 import { getObituary } from "@/lib/db";
+import { getPersonIdForObituary } from "@/lib/family";
 import { firstParagraphText } from "@/lib/clean";
 import { excerpt, fmtDate } from "@/lib/format";
-import { refreshAfterResponse } from "@/lib/refresh";
 import { jsonLd, siteName, siteUrl } from "@/lib/site";
+import { portraitSrc } from "@/lib/images";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +41,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ObituaryPage({ params }: Props) {
-  refreshAfterResponse();
-
   const { id } = await params;
   const o = await getObituary(id);
   if (!o) notFound();
+  // The subject's page in the family tree, when the tree has them.
+  const [personId, burial] = await Promise.all([
+    getPersonIdForObituary(o.id).catch(() => null),
+    getBurial(o.id).catch(() => null),
+  ]);
+  const resting = describeResting(burial);
 
   const born = fmtDate(o.birth_date);
   const passing = fmtDate(o.passing_date);
@@ -77,7 +84,7 @@ export default async function ObituaryPage({ params }: Props) {
     datePublished: o.source_created_at ?? undefined,
     dateModified: o.last_synced_at,
     mainEntityOfPage: `${siteUrl}/obituary/${o.id}`,
-    image: o.image_url ?? `${siteUrl}/obituary/${o.id}/opengraph-image`,
+    image: portraitSrc(o, "mmportrait") ?? `${siteUrl}/obituary/${o.id}/opengraph-image`,
     publisher: { "@type": "Organization", name: siteName, url: siteUrl },
     about: {
       "@type": "Person",
@@ -115,7 +122,7 @@ export default async function ObituaryPage({ params }: Props) {
             <div className="portrait-tone notice-card relative aspect-[4/5] overflow-hidden">
               <Portrait
                 name={o.name}
-                imageUrl={o.image_url}
+                imageUrl={portraitSrc(o, "mmportrait")}
                 sizes="(max-width: 640px) 208px, 224px"
                 priority
               />
@@ -144,6 +151,24 @@ export default async function ObituaryPage({ params }: Props) {
                 </div>
               ))}
             </dl>
+          )}
+
+          {resting && (
+            <p className="pt-4 text-[0.92rem] text-[var(--ink-soft)]">
+              <span className="eyebrow pr-2">Resting place</span>
+              <RestingPlace resting={resting} />
+            </p>
+          )}
+
+          {personId && (
+            <p className="no-print pt-5">
+              <Link
+                href={`/person/${personId}`}
+                className="eyebrow eyebrow-bronze underline decoration-[var(--hairline)] underline-offset-4 hover:decoration-[var(--bronze)]"
+              >
+                Family tree →
+              </Link>
+            </p>
           )}
         </header>
       </div>

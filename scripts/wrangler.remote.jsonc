@@ -1,0 +1,16 @@
+// Bindings for `bun run sync -- --remote`: the PRODUCTION D1 database,
+// reached through wrangler's remote bindings (needs `wrangler login`).
+{
+  "name": "miramichi-memorials-sync",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "miramichi-memorials",
+      "database_id": "d58f7564-87e0-408f-bb0a-37f0040178ad",
+      "migrations_dir": "../migrations",
+      "remote": true
+    }
+  ]
+}

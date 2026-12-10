@@ -8,6 +8,7 @@ import {
   ogPalette,
   OG_SIZE,
 } from "@/lib/og";
+import { portraitSrc } from "@/lib/images";
 
 export const size = OG_SIZE;
 export const contentType = "image/png";
@@ -22,7 +23,7 @@ export default async function OgImage({
   const o = await getObituary(id);
   const [fonts, portrait] = await Promise.all([
     loadOgFonts(),
-    loadPortraitDataUri(o?.image_url),
+    loadPortraitDataUri(o ? portraitSrc(o, "mmportrait") : null),
   ]);
 
   const name = o?.name ?? "Miramichi Memorials";

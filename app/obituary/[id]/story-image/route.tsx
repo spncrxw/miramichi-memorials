@@ -7,6 +7,7 @@ import {
   ogFontsOption,
   ogPalette,
 } from "@/lib/og";
+import { portraitSrc } from "@/lib/images";
 
 /**
  * A 1080×1920 story card for Instagram / Facebook / Snapchat stories: the
@@ -29,7 +30,7 @@ export async function GET(
 
   const [fonts, portrait] = await Promise.all([
     loadOgFonts(),
-    loadPortraitDataUri(o.image_url),
+    loadPortraitDataUri(portraitSrc(o, "mmportrait")),
   ]);
 
   const born = fmtDate(o.birth_date);

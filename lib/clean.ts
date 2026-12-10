@@ -60,6 +60,10 @@ export function htmlToText(html: string | null | undefined): string | null {
  * convert to a plain YYYY-MM-DD in America/Moncton. */
 export function toLocalDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
+  // A timestamp without a zone ("2026-12-03T00:00:00", Tribute Center) is
+  // already local wall time: take its date as written, whatever the host's zone.
+  const naive = iso.match(/^(\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+)?$/);
+  if (naive) return naive[1] < "1800-01-01" ? null : naive[1];
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
   const local = d.toLocaleDateString("en-CA", { timeZone: "America/Moncton" });
@@ -75,4 +79,31 @@ export function cleanField(v: string | null | undefined): string | null {
   const t = (v ?? "").trim();
   if (!t || EMPTYISH.has(t.toLowerCase())) return null;
   return t;
+}
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+};
+
+/** Decode HTML entities in a short text value (a name from an attribute). */
+export function decodeEntities(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === "#") {
+      const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return NAMED_ENTITIES[e.toLowerCase()] ?? m;
+  });
+}
+
+/** "2026-07-24T16:00:00" → "4:00 PM" (wall time as written; null at midnight,
+ * which sources use for "no time given"). */
+export function localTimeOfDay(iso: string | null | undefined): string | null {
+  const m = iso?.match(/T(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = m[2];
+  if (h === 0 && min === "00") return null;
+  return `${h % 12 === 0 ? 12 : h % 12}:${min} ${h < 12 ? "AM" : "PM"}`;
 }

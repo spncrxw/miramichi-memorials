@@ -10,7 +10,6 @@ import {
 } from "@/lib/db";
 import { fmtTimestamp } from "@/lib/format";
 import { lastSyncAt } from "@/lib/sync";
-import { refreshAfterResponse } from "@/lib/refresh";
 import { jsonLd, siteDescription, siteName, siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -49,8 +48,6 @@ export default async function Home({
 }: {
   searchParams: Promise<Search>;
 }) {
-  refreshAfterResponse();
-
   const params = await searchParams;
   const q = params.q?.trim() || undefined;
   const home = params.home?.trim() || undefined;
@@ -128,6 +125,11 @@ export default async function Home({
             Search
           </button>
         </form>
+        <p className="rise rise-3 pt-3 text-[0.92rem] text-[var(--ink-soft)]">
+          Or explore the <a href="/family-tree" className="underline underline-offset-2">family tree</a>{" "}
+          and the <a href="/cemeteries" className="underline underline-offset-2">cemeteries</a>{" "}
+          where loved ones rest.
+        </p>
 
         <div className="rise rise-4 flex flex-wrap justify-center gap-2 pt-5">
           <FilterChip

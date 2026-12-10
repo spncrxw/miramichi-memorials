@@ -1,0 +1,12 @@
+[
+  {"obituary_id": "fixture-donald", "status": "interred", "cemetery": "St. Michael's Basilica Cemetery", "community": "Chatham", "detail": null},
+  {"obituary_id": "fixture-helen", "status": "later", "cemetery": "Saint Michaels cemetery", "community": null, "detail": "spring interment"},
+  {"obituary_id": "fixture-ruth", "status": "interred", "cemetery": "Riverside Cemetery", "community": "Tabusintac", "detail": null},
+  {"obituary_id": "fixture-james", "status": "scattered", "cemetery": null, "community": null, "detail": "on the Miramichi River"},
+  {"obituary_id": "fixture-cem-1", "status": "interred", "cemetery": "St. Michael’s Cemetery, Miramichi", "community": null, "detail": null},
+  {"obituary_id": "fixture-cem-2", "status": "interred", "cemetery": "St. Michael's Roman Catholic Cemetery", "community": "Chatham", "detail": null},
+  {"obituary_id": "fixture-cem-3", "status": "columbarium", "cemetery": "St. Michael's Cemetery", "community": null, "detail": null},
+  {"obituary_id": "fixture-cem-4", "status": "interred", "cemetery": "St Michaels Cemetery", "community": "Chatham", "detail": null},
+  {"obituary_id": "fixture-cem-5", "status": "interred", "cemetery": "church cemetery", "community": null, "detail": null},
+  {"obituary_id": "fixture-cem-6", "status": "cremated", "cemetery": null, "community": null, "detail": null}
+]
