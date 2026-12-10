@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, type ReactNode } from "react";
+import { RestingPlace } from "@/app/cemetery/_components/RestingPlace";
 import { GarlandDivider } from "@/components/Flora";
 import { Portrait } from "@/components/Portrait";
 import { RiverLine } from "@/components/RiverLine";
@@ -21,6 +22,7 @@ import {
   parseNicknames,
   type FamilyView,
 } from "@/lib/family";
+import { describeResting, getBurial } from "@/lib/cemetery";
 import { fmtDate } from "@/lib/format";
 import { portraitSrc } from "@/lib/images";
 import { jsonLd, siteName, siteUrl } from "@/lib/site";
@@ -102,18 +104,20 @@ export default async function PersonPage({ params }: Props) {
   ];
   const possibleEvidence = all.filter((r) => r.possible).flatMap((r) => r.evidence);
 
-  const [mentions, own, obituaryTitles] = await Promise.all([
+  const [mentions, own, obituaryTitles, burial] = await Promise.all([
     listPersonObituaries(p.id),
     p.obituary_id ? getOwnObituary(p.obituary_id) : Promise.resolve(null),
     getObituaryTitles(possibleEvidence),
+    p.obituary_id ? getBurial(p.obituary_id).catch(() => null) : Promise.resolve(null),
   ]);
+  const resting = describeResting(burial);
   const portrait = own ? portraitSrc(own, "mmportrait") : null;
   const named = mentions.filter((m) => m.role === "mentioned");
 
   const nicknames = parseNicknames(p);
   const born = fmtPartialDate(p.birth_date);
   const died = fmtPartialDate(p.death_date);
-  const facts: { label: string; value: string }[] = [];
+  const facts: { label: string; value: ReactNode }[] = [];
   if (born || p.birth_place)
     facts.push({ label: "Born", value: [born, p.birth_place].filter(Boolean).join(", ") });
   if (died || p.death_place)
@@ -123,6 +127,7 @@ export default async function PersonPage({ params }: Props) {
     facts.push({ label: "Born as", value: `${p.given_names ?? ""} ${p.maiden_name}`.trim() });
   if (nicknames.length) facts.push({ label: "Known as", value: nicknames.join(", ") });
   if (p.residence) facts.push({ label: "Lived in", value: p.residence });
+  if (resting) facts.push({ label: "Resting place", value: <RestingPlace resting={resting} /> });
 
   const lifeLine =
     born && died ? `${born} — ${died}` : died ? `Died ${died}` : born ? `Born ${born}` : null;

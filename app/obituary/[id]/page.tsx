@@ -5,6 +5,8 @@ import { RiverLine } from "@/components/RiverLine";
 import { FloralSpray, GarlandDivider } from "@/components/Flora";
 import { ShareNotice } from "@/components/ShareNotice";
 import { Portrait } from "@/components/Portrait";
+import { RestingPlace } from "@/app/cemetery/_components/RestingPlace";
+import { describeResting, getBurial } from "@/lib/cemetery";
 import { getObituary } from "@/lib/db";
 import { getPersonIdForObituary } from "@/lib/family";
 import { firstParagraphText } from "@/lib/clean";
@@ -43,7 +45,11 @@ export default async function ObituaryPage({ params }: Props) {
   const o = await getObituary(id);
   if (!o) notFound();
   // The subject's page in the family tree, when the tree has them.
-  const personId = await getPersonIdForObituary(o.id).catch(() => null);
+  const [personId, burial] = await Promise.all([
+    getPersonIdForObituary(o.id).catch(() => null),
+    getBurial(o.id).catch(() => null),
+  ]);
+  const resting = describeResting(burial);
 
   const born = fmtDate(o.birth_date);
   const passing = fmtDate(o.passing_date);
@@ -145,6 +151,13 @@ export default async function ObituaryPage({ params }: Props) {
                 </div>
               ))}
             </dl>
+          )}
+
+          {resting && (
+            <p className="pt-4 text-[0.92rem] text-[var(--ink-soft)]">
+              <span className="eyebrow pr-2">Resting place</span>
+              <RestingPlace resting={resting} />
+            </p>
           )}
 
           {personId && (

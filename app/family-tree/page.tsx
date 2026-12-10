@@ -120,6 +120,14 @@ export default async function FamilyTreePage({
             {total.toLocaleString("en-CA")} people in the tree
           </p>
         )}
+        <p className="pt-4">
+          <Link
+            href="/cemeteries"
+            className="eyebrow eyebrow-bronze underline decoration-[var(--hairline)] underline-offset-4 hover:decoration-[var(--bronze)]"
+          >
+            Resting places: browse the cemeteries →
+          </Link>
+        </p>
       </section>
 
       <nav
