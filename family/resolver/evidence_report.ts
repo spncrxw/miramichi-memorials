@@ -95,7 +95,7 @@ export function writeEvidenceReport(r: Input) {
   L.push("| basis | rows |", "|---|---:|");
   for (const [k, v] of [...basis].sort((a, b) => b[1] - a[1])) L.push(`| ${k} | ${v} |`);
   L.push("");
-  L.push("Direct: stated, couple, in-law, via (descent tied to the parent in the text). Everything else is indirect.", "");
+  L.push("Direct: stated, couple, in-law, via (descent tied to the parent in the text). Everything else is indirect; co-siblings, co-children and parents-of-siblings are strong indirect evidence (probable from one notice, proven from two).", "");
 
   L.push("## Conflicts", "");
   L.push("| kind | found | relationships at stake | judged | open |", "|---|---:|---:|---:|---:|");

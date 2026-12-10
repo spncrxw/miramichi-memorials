@@ -62,7 +62,8 @@ RELS = [
     ("p_fx_donald", "p_fx_kevin", "parent", "probable", None, [("fixture-donald", "…his stepson Kevin Hachey…", D, P, "supports")]),
     ("p_fx_marie", "p_fx_james", "parent", "probable", None, [("fixture-james", "…He was predeceased by his parents Donald and Marie MacTavish…", D, S, "supports")]),
 ] + [
-    ("p_fx_marie", f"p_fx_{c}", "parent", "possible", None, [
+    ("p_fx_marie", f"p_fx_{c}", "parent", "probable",
+     "Probable by correlation: notice fixture-james names this parent as the parent of siblings listed together. No conflicting evidence.", [
         ("fixture-james", "…his siblings John, Mary-Ellen, Anne, Robert, Catherine and Michael. He was predeceased by his parents Donald and Marie MacTavish…", I, S, "supports"),
     ]) for c in ["john", "maryellen", "anne", "robert", "catherine"]
 ] + [
@@ -114,8 +115,10 @@ RELS = [
      [("fixture-ruth", "…She leaves her brother Thomas MacTavish of Bathurst and many nieces and nephews. She was predeceased by her brother Donald.", I, P, "supports"),
       ("fixture-donald", "…and his sister Ruth Ward.", "negative", P, "contradicts")]),
     ("p_fx_marie", "p_fx_alcide", "sibling", "possible", None, [("fixture-james", "[as extracted] uncle: Alcide Savoie", I, S, "supports")]),
-    ("p_fx_michael", "p_fx_kevin", "sibling", "possible", None, [("fixture-helen", "…her sons Kevin Hachey of Moncton and Michael MacTavish of Miramichi…", I, P, "supports")]),
-    ("p_fx_robert", "p_fx_anne", "sibling", "possible", None, [("fixture-james", "…his siblings John, Mary-Ellen, Anne, Robert, Catherine and Michael…", I, P, "supports")]),
+    ("p_fx_michael", "p_fx_kevin", "sibling", "probable", "Probable by correlation: notice fixture-helen names them together as children of one parent. No conflicting evidence.",
+     [("fixture-helen", "…her sons Kevin Hachey of Moncton and Michael MacTavish of Miramichi…", I, P, "supports")]),
+    ("p_fx_robert", "p_fx_anne", "sibling", "probable", "Probable by correlation: notice fixture-james names them together as siblings. No conflicting evidence.",
+     [("fixture-james", "…his siblings John, Mary-Ellen, Anne, Robert, Catherine and Michael…", I, P, "supports")]),
 ]
 # A disproven link, kept for the record and never displayed.
 DISPROVEN = ("p_fx_gerald", "p_fx_michael", "parent", 0.6,

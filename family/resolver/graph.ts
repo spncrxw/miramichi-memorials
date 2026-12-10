@@ -25,9 +25,18 @@ export type Basis =
   | "co-siblings" // two siblings of the subject are siblings of each other
   | "child-spouse-parent" // a child's spouse as their children's parent
   | "shared-parent" // inferred across notices: children of one parent are siblings
+  | "co-children" // two children named together in one notice are siblings
   | "fan"; // within-archive FAN pass (evidence.ts)
 
 export const DIRECT_BASIS = new Set<Basis>(["stated", "couple", "in-law", "via"]);
+/**
+ * Indirect, but strong and well correlated: siblings or children named together
+ * in one notice, and the subject's stated parents as the parents of the full
+ * siblings listed with them. Probable from one notice, proven from two
+ * (evidence.ts ruleLevel). Surname grouping, the only spouse and a child's
+ * spouse stay weak.
+ */
+export const STRONG_BASIS = new Set<Basis>(["co-siblings", "co-children", "parents-of-siblings"]);
 
 export interface NodeEdge {
   a: number; // node idx; for 'parent', a is the parent
@@ -249,6 +258,12 @@ export function inferSiblings(edges: Map<string, Edge>) {
         s.cs.push(kids[i].confidence * kids[j].confidence * 0.95);
         for (const o of [...kids[i].evidence, ...kids[j].evidence]) s.ev.add(o);
         s.via.push(parent);
+        // Two children named together in one notice as that parent's children.
+        for (const si of kids[i].support) {
+          if (!DIRECT_BASIS.has(si.basis)) continue;
+          const sj = kids[j].support.find((x) => x.obit === si.obit && DIRECT_BASIS.has(x.basis));
+          if (sj) s.sup.set(si.obit, { obit: si.obit, conf: Math.min(si.conf, sj.conf), basis: "co-children", a: si.b, b: sj.b, why: `both named as children of ${parent} in ${si.obit}` });
+        }
         for (const pe of [kids[i], kids[j]]) {
           if (!pe.support.length) continue;
           const b0 = best(pe);
@@ -271,7 +286,11 @@ export function inferSiblings(edges: Map<string, Edge>) {
       existing.confidence = noisyOr([existing.confidence, inferred]);
       for (const o of s.ev) if (!existing.evidence.includes(o)) existing.evidence.push(o);
       existing.evidence.sort();
-      for (const sp of s.sup.values()) if (!existing.support.some((x) => x.obit === sp.obit)) existing.support.push(sp);
+      for (const sp of s.sup.values()) {
+        const at = existing.support.findIndex((x) => x.obit === sp.obit);
+        if (at === -1) existing.support.push(sp);
+        else if (sp.basis === "co-children" && !DIRECT_BASIS.has(existing.support[at].basis) && !STRONG_BASIS.has(existing.support[at].basis)) existing.support[at] = sp;
+      }
       existing.support.sort((p, q) => (p.obit < q.obit ? -1 : 1));
       if (!existing.qualifier && qualifier) existing.qualifier = qualifier;
       continue;

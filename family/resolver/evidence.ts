@@ -3,7 +3,7 @@
 // evidence rows with citations, an evidence type per row and a Genealogical
 // Proof Standard proof level.
 import { createHash } from "node:crypto";
-import { DIRECT_BASIS, namesFit, type Edge, type Support } from "./graph";
+import { DIRECT_BASIS, namesFit, STRONG_BASIS, type Basis, type Edge, type Support } from "./graph";
 import type { Obit, PNode } from "./model";
 import { fold, looseMatch } from "./names";
 import { quoteFor } from "./text";
@@ -34,6 +34,8 @@ export interface EvRow {
   added_at: string;
   // not emitted:
   stage: Stage;
+  /** What a resolver row rests on (graph.ts Basis); strong indirect bases raise the rule level. */
+  basis?: Basis;
   /** Independence: notices about one person count once ("notice:<subject person>"); external records by citation. */
   source: string;
 }
@@ -107,7 +109,7 @@ export function obitRow(ctx: EvidenceCtx, rel: string, o: Obit, nodes: PNode[], 
 /** One row per notice supporting the edge, with the words that carry it. */
 export function supportRows(ctx: EvidenceCtx, rel: string, e: Edge): EvRow[] {
   return e.support.map((s: Support) =>
-    obitRow(ctx, rel, ctx.obits.get(s.obit)!, [ctx.nodes[s.a], ctx.nodes[s.b]], { evidence: DIRECT_BASIS.has(s.basis) ? "direct" : "indirect" }),
+    ({ ...obitRow(ctx, rel, ctx.obits.get(s.obit)!, [ctx.nodes[s.a], ctx.nodes[s.b]], { evidence: DIRECT_BASIS.has(s.basis) ? "direct" : "indirect" }), basis: s.basis }),
   );
 }
 
@@ -117,23 +119,45 @@ export function supportRows(ctx: EvidenceCtx, rel: string, e: Edge): EvRow[] {
 export interface RuleResult {
   level: ProofLevel;
   direct: number; // independent sources with direct supporting evidence
+  strong: number; // independent sources with direct or strong indirect support
   reciprocal: boolean;
+  argument: string | null; // written when strong indirect evidence carries the level
 }
+
+const STRONG_WORDS: Partial<Record<Basis, string>> = {
+  "co-siblings": "name them together as siblings",
+  "co-children": "name them together as children of one parent",
+  "parents-of-siblings": "name this parent as the parent of siblings listed together",
+};
 
 /**
  * proven = direct evidence in 2+ independent sources, or direct + reciprocal
- * (each person's own notice names the other); probable = direct in one source;
- * possible = indirect only. Conflicts are applied by the caller.
+ * (each person's own notice bears on the link), or 2+ independent sources
+ * with direct or strong indirect support (siblings or children named
+ * together; the subject's parents and the full siblings listed with them);
+ * probable = one such source; possible = weaker indirect evidence only
+ * (surname grouping, the only spouse, a child's spouse). Conflicts are
+ * applied by the caller.
  */
 export function ruleLevel(rows: EvRow[], a: string, b: string): RuleResult {
   const sup = rows.filter((r) => r.verdict === "supports");
   const directSources = new Set(sup.filter((r) => r.evidence === "direct").map((r) => r.source));
+  const strongRows = sup.filter((r) => r.evidence === "indirect" && r.basis && STRONG_BASIS.has(r.basis));
+  const strongSources = new Set([...directSources, ...strongRows.map((r) => r.source)]);
   const own = (p: string) => sup.filter((r) => r.source === `notice:${p}`);
   const reciprocal =
     (own(a).some((r) => r.evidence === "direct") && own(b).length > 0) || (own(b).some((r) => r.evidence === "direct") && own(a).length > 0);
-  const direct = directSources.size;
-  const level: ProofLevel = direct >= 2 || (direct >= 1 && reciprocal) ? "proven" : direct === 1 ? "probable" : sup.length ? "possible" : "unproven";
-  return { level, direct, reciprocal };
+  const direct = directSources.size, strong = strongSources.size;
+  const byDirect: ProofLevel = direct >= 2 || (direct >= 1 && reciprocal) ? "proven" : direct === 1 ? "probable" : sup.length ? "possible" : "unproven";
+  const level: ProofLevel = byDirect === "proven" || strong >= 2 ? "proven" : strong >= 1 ? "probable" : byDirect;
+  let argument: string | null = null;
+  if (level !== byDirect) {
+    const ids = [...new Set(strongRows.map((r) => r.obituary_id))].slice(0, 4).join(", ");
+    const how = [...new Set(strongRows.map((r) => STRONG_WORDS[r.basis!]))].join("; ");
+    const lead = level === "proven" ? `Proven by correlation: ${strong} independent notices (${ids}${direct ? ", with a direct statement" : ""})` : `Probable by correlation: notice ${ids}`;
+    argument = `${lead} ${level === "proven" ? how : how.replace(/^name /, "names ").replace(/; name /g, "; names ")}. No conflicting evidence.`;
+  }
+  return { level, direct, strong, reciprocal, argument };
 }
 
 export interface Decided {
@@ -170,7 +194,7 @@ export function levelOf(st: RelState, o: StageOpts = ALL): { level: ProofLevel; 
   );
   const rule = ruleLevel(rows, st.edge.a, st.edge.b);
   let level = rule.level;
-  let argument: string | null = null;
+  let argument: string | null = rule.argument;
   let setBy = "rule";
   if (o.fan && st.fan?.outcome === "corroborated" && level === "possible") {
     level = "probable";

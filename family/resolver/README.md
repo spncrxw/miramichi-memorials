@@ -186,9 +186,22 @@ notices from a shared parent (one row per notice that gave a parent link).
 **Rule levels.** Independent sources: notices about one person (duplicates)
 count once; an external record counts by its citation.
 - *proven*: direct evidence in 2+ independent sources, or direct evidence and
-  reciprocity (each person's own notice bears on the link);
-- *probable*: direct evidence in one source;
-- *possible*: indirect evidence only;
+  reciprocity (each person's own notice bears on the link), or 2+ independent
+  sources with direct or **strong indirect** evidence;
+- *probable*: direct or strong indirect evidence in one source;
+- *possible*: weak indirect evidence only (surname grouping, the only spouse
+  as the other parent, a child's spouse as the grandchildren's parent,
+  siblings inferred across notices from one shared parent).
+
+Strong indirect evidence (`STRONG_BASIS` in `graph.ts`): siblings named
+together in one notice (`co-siblings`), two children of one parent named
+together in one notice (`co-children`), and the subject's stated parents as
+the parents of the full siblings listed in the same notice
+(`parents-of-siblings`; never for half or step siblings). A different parent
+named elsewhere makes it a conflict (*unproven*), as for any link. When strong
+indirect evidence carries the level, the resolver writes the argument
+("Probable by correlation: notice mcg-54175 names them together as
+siblings. No conflicting evidence.").
 - *unproven*: the relationship is at stake in an open conflict, or a source
   contradicts it;
 - *disproven*: contradicted. Kept in `relationships` (with its evidence and an
