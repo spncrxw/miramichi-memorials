@@ -21,4 +21,5 @@ if [ -z "$db" ]; then
 fi
 sqlite3 "$db" < family/fixtures/seed.sql
 sqlite3 "$db" < family/fixtures/evidence.sql
+sqlite3 "$db" < family/fixtures/big.sql  # a large family: make_big.py
 echo "Loaded fixture into $db: $(sqlite3 "$db" "SELECT count(*) FROM people WHERE id LIKE 'p_fx_%'") people, $(sqlite3 "$db" "SELECT count(*) FROM relationships WHERE person_a LIKE 'p_fx_%'") relationships, $(sqlite3 "$db" "SELECT count(*) FROM relationship_evidence WHERE obituary_id LIKE 'fixture-%' OR citation LIKE '%(fixture%'") evidence rows."

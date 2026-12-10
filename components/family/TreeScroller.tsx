@@ -31,7 +31,7 @@ export function TreeScroller({
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="overflow-x-auto overscroll-x-contain rounded-md border border-[var(--hairline)] bg-[var(--paper)]/70 py-2"
+      className="overflow-x-auto overscroll-x-contain [overflow-anchor:none] rounded-md border border-[var(--hairline)] bg-[var(--paper)]/70 py-2"
     >
       {children}
     </div>

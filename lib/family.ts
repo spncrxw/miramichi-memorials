@@ -744,6 +744,8 @@ export interface TreeEdge {
 /** A child, with the other parent the reader would expect beside the person. */
 export interface TreeChildEdge extends TreeEdge {
   otherParent: string | null;
+  /** The child's own spouses and partners, drawn beside them when they are shown. */
+  spouses: TreeEdge[];
 }
 
 /** One person's immediate family: everything an arrow on their card opens. */
@@ -826,16 +828,30 @@ export async function getTreeFamilies(ids: string[]): Promise<TreeChunk> {
       if (other === id) continue;
       if (e.type === "parent" && e.person_b === id) f.parents.push(step(e, other));
       else if (e.type === "parent") {
-        f.children.push({ ...step(e, other), otherParent: null });
+        f.children.push({ ...step(e, other), otherParent: null, spouses: [] });
         childIds.add(other);
       } else if (e.type === "spouse") f.partners.push(step(e, other));
     }
   }
 
-  // The children's other parents, so each child hangs from the right couple.
-  const childParents = await edgesTouching([...childIds], ["parent"]);
+  // The children's other parents, so each child hangs from the right couple,
+  // and their spouses, so opening a generation shows each child's marriage.
+  const childEdges = await edgesTouching([...childIds], ["parent", "spouse"]);
   const parentsOfChild = new Map<string, Map<string, RelationshipRow>>();
-  for (const e of childParents) {
+  const spousesOfChild = new Map<string, TreeEdge[]>();
+  for (const e of childEdges) {
+    if (e.type === "spouse") {
+      for (const [a, b] of [
+        [e.person_a, e.person_b],
+        [e.person_b, e.person_a],
+      ]) {
+        if (!childIds.has(a) || a === b) continue;
+        const list = spousesOfChild.get(a) ?? [];
+        list.push(step(e, b));
+        spousesOfChild.set(a, list);
+      }
+      continue;
+    }
     if (e.type !== "parent") continue;
     const m = parentsOfChild.get(e.person_b) ?? new Map<string, RelationshipRow>();
     m.set(e.person_a, e);
@@ -844,6 +860,7 @@ export async function getTreeFamilies(ids: string[]): Promise<TreeChunk> {
   for (const f of families.values()) {
     const partnerIds = new Set(f.partners.map((p) => p.id));
     for (const c of f.children) {
+      c.spouses = spousesOfChild.get(c.id) ?? [];
       const others = [...(parentsOfChild.get(c.id)?.entries() ?? [])].filter(
         ([pid, e]) => pid !== f.id && e.qualifier !== "step"
       );
@@ -861,6 +878,7 @@ export async function getTreeFamilies(ids: string[]): Promise<TreeChunk> {
   const named = new Set<string>(want);
   for (const f of families.values()) {
     for (const x of [...f.parents, ...f.partners, ...f.children]) named.add(x.id);
+    for (const c of f.children) for (const s of c.spouses) named.add(s.id);
   }
   const [people, counts] = await Promise.all([getPeople([...named]), parentChildCounts([...named])]);
 
@@ -882,6 +900,14 @@ export async function getTreeFamilies(ids: string[]): Promise<TreeChunk> {
     if (!out.people[f.id]) continue;
     const childOrder = (a: { id: string }, b: { id: string }) =>
       byBirth(people.get(a.id)!, people.get(b.id)!);
+    // Spouses (current, partner, former), then co-parents with no marriage.
+    const partnerOrder = (
+      a: { id: string; level: ShownLevel | null; qualifier: Qualifier | null },
+      b: { id: string; level: ShownLevel | null; qualifier: Qualifier | null }
+    ) =>
+      (a.level === null ? 1 : 0) - (b.level === null ? 1 : 0) ||
+      (SPOUSE_ORDER[a.qualifier ?? ""] ?? 3) - (SPOUSE_ORDER[b.qualifier ?? ""] ?? 3) ||
+      childOrder(a, b);
     out.families[f.id] = {
       id: f.id,
       // Birth parents first (father, mother), then step-parents and possibles.
@@ -891,13 +917,10 @@ export async function getTreeFamilies(ids: string[]): Promise<TreeChunk> {
           sexOrder(people.get(a.id)) - sexOrder(people.get(b.id)) ||
           childOrder(a, b)
       ),
-      partners: known(f.partners).sort(
-        (a, b) =>
-          (a.level === null ? 1 : 0) - (b.level === null ? 1 : 0) ||
-          (SPOUSE_ORDER[a.qualifier ?? ""] ?? 3) - (SPOUSE_ORDER[b.qualifier ?? ""] ?? 3) ||
-          childOrder(a, b)
-      ),
-      children: known(f.children).sort(childOrder),
+      partners: known(f.partners).sort(partnerOrder),
+      children: known(f.children)
+        .sort(childOrder)
+        .map((c) => ({ ...c, spouses: known(c.spouses).sort(partnerOrder) })),
     };
   }
   return out;
