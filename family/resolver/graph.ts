@@ -4,6 +4,30 @@ import type { Clusters } from "./clusters";
 import type { Obit, PNode } from "./model";
 import { fold, looseMatch } from "./names";
 import { INVERSE, VIA_EDGES, compose, relIn, type EdgeType, type Relation } from "./relations";
+import { viaTied } from "./text";
+
+/**
+ * What a notice's support for an edge rests on. Direct: the notice states that
+ * relation between those two people (incl. the spouse_ref and in-law
+ * conventions). Indirect: the resolver inferred it (shared parents, surname
+ * grouping, the only spouse as the other parent, …).
+ */
+export type Basis =
+  | "stated" // "son John" — the subject and a relative
+  | "couple" // spouse_ref: "son John (Mary)"
+  | "in-law" // parent-in-law of the subject's only spouse; via_ref in-law chains
+  | "via" // via_ref descent tied to the parent in the text ("Amy and Ben (children of John)")
+  | "via-surname" // via_ref descent from a shared surname only
+  | "in-law-ambiguous" // parent-in-law when several spouses are named
+  | "only-child-in-law" // child-in-law without spouse_ref, one child named
+  | "only-spouse-parent" // the subject's only spouse as the children's other parent
+  | "parents-of-siblings" // the subject's parents as the listed siblings' parents
+  | "co-siblings" // two siblings of the subject are siblings of each other
+  | "child-spouse-parent" // a child's spouse as their children's parent
+  | "shared-parent" // inferred across notices: children of one parent are siblings
+  | "fan"; // within-archive FAN pass (evidence.ts)
+
+export const DIRECT_BASIS = new Set<Basis>(["stated", "couple", "in-law", "via"]);
 
 export interface NodeEdge {
   a: number; // node idx; for 'parent', a is the parent
@@ -12,6 +36,17 @@ export interface NodeEdge {
   qualifier: string | null;
   conf: number;
   obit: string;
+  why: string;
+  basis: Basis;
+}
+
+/** One notice's support for an edge (the best one per notice). */
+export interface Support {
+  obit: string;
+  conf: number;
+  basis: Basis;
+  a: number; // the nodes whose mention carries it (quote source)
+  b: number;
   why: string;
 }
 
@@ -24,6 +59,7 @@ export interface Edge {
   evidence: string[];
   why: string[];
   inferred: boolean;
+  support: Support[];
 }
 
 const SPOUSE_REL = new Set(["spouse", "partner", "former_spouse"]);
@@ -37,8 +73,8 @@ export function obituaryEdges(o: Obit): NodeEdge[] {
   const out: NodeEdge[] = [];
   const S = o.subject;
   const id = o.row.id;
-  const e = (a: PNode, b: PNode, type: EdgeType, qualifier: string | null, conf: number, why: string) => {
-    if (a !== b) out.push({ a: a.idx, b: b.idx, type, qualifier, conf, obit: id, why });
+  const e = (a: PNode, b: PNode, type: EdgeType, qualifier: string | null, conf: number, why: string, basis: Basis) => {
+    if (a !== b) out.push({ a: a.idx, b: b.idx, type, qualifier, conf, obit: id, why, basis });
   };
   const spouses = o.relatives.filter((r) => SPOUSE_REL.has(r.relation));
   const current = spouses.filter((r) => r.relation === "spouse");
@@ -53,26 +89,27 @@ export function obituaryEdges(o: Obit): NodeEdge[] {
       case "spouse":
       case "partner":
       case "former_spouse":
-        e(S, m, "spouse", spouseQualifier(m), m.relation === "spouse" ? 0.95 : 0.9, `${m.relationText} of the subject`);
+        e(S, m, "spouse", spouseQualifier(m), m.relation === "spouse" ? 0.95 : 0.9, `${m.relationText} of the subject`, "stated");
         break;
       case "parent":
-        e(m, S, "parent", q, 0.95, `${m.relationText} of the subject`);
+        e(m, S, "parent", q, 0.95, `${m.relationText} of the subject`, "stated");
         break;
       case "child":
-        e(S, m, "parent", q, 0.95, `${m.relationText} of the subject`);
+        e(S, m, "parent", q, 0.95, `${m.relationText} of the subject`, "stated");
         break;
       case "sibling":
-        e(S, m, "sibling", q === "half" || q === "step" ? q : null, 0.95, `${m.relationText} of the subject`);
+        e(S, m, "sibling", q === "half" || q === "step" ? q : null, 0.95, `${m.relationText} of the subject`, "stated");
         break;
       case "parent_in_law": {
         if (m.viaRef) break;
         const sp = current.length === 1 ? current[0] : spouses.length === 1 ? spouses[0] : null;
-        if (sp) e(m, sp, "parent", null, current.length + spouses.length === 2 ? 0.85 : 0.7, `parent-in-law of the subject; ${sp.fullName} is the only spouse named`);
+        const only = current.length + spouses.length === 2;
+        if (sp) e(m, sp, "parent", null, only ? 0.85 : 0.7, `parent-in-law of the subject; ${sp.fullName} is the only spouse named`, only ? "in-law" : "in-law-ambiguous");
         break;
       }
       case "child_in_law": {
         if (m.spouseRef || m.viaRef) break;
-        if (children.length === 1) e(children[0], m, "spouse", null, 0.7, "child-in-law; only one child named");
+        if (children.length === 1) e(children[0], m, "spouse", null, 0.7, "child-in-law; only one child named", "only-child-in-law");
         break;
       }
     }
@@ -81,9 +118,9 @@ export function obituaryEdges(o: Obit): NodeEdge[] {
       const p = o.byRef.get(m.spouseRef);
       if (p && p.idx > m.idx) {
         const qual = m.relation === "former_spouse" || p.relation === "former_spouse" ? "former" : null;
-        e(m, p, "spouse", qual, 0.9, `named as a couple (${m.relationText} / ${p.relationText})`);
+        e(m, p, "spouse", qual, 0.9, `named as a couple (${m.relationText} / ${p.relationText})`, "couple");
       } else if (p && p.spouseRef !== m.ref) {
-        e(m, p, "spouse", null, 0.9, `named as a couple (${m.relationText} / ${p.relationText})`);
+        e(m, p, "spouse", null, 0.9, `named as a couple (${m.relationText} / ${p.relationText})`, "couple");
       }
     }
     // via_ref: the intermediate relative.
@@ -92,13 +129,14 @@ export function obituaryEdges(o: Obit): NodeEdge[] {
       const rule = v ? VIA_EDGES[`${v.relation}>${m.relation}`] : undefined;
       if (v && rule) {
         const why = `${m.relationText} through ${v.fullName} (${v.relationText})`;
-        if (rule.dir === "VM") e(v, m, rule.type, null, rule.conf, why);
-        else if (rule.dir === "MV") e(m, v, rule.type, null, rule.conf, why);
-        else e(m, v, rule.type, null, rule.conf, why);
+        const basis: Basis = rule.descent ? (viaTied(o, m, v) ? "via" : "via-surname") : "in-law";
+        if (rule.dir === "VM") e(v, m, rule.type, null, rule.conf, why, basis);
+        else if (rule.dir === "MV") e(m, v, rule.type, null, rule.conf, why, basis);
+        else e(m, v, rule.type, null, rule.conf, why, basis);
         // The intermediate child's spouse is likely the grandchild's other parent.
         if (rule.type === "parent" && rule.dir === "VM" && v.relation === "child" && v.spouseRef) {
           const vs = o.byRef.get(v.spouseRef);
-          if (vs && vs.relation === "child_in_law" && !vs.deceased) e(vs, m, "parent", null, 0.65, `${why}; ${vs.fullName} is that child's spouse`);
+          if (vs && vs.relation === "child_in_law" && !vs.deceased) e(vs, m, "parent", null, 0.65, `${why}; ${vs.fullName} is that child's spouse`, "child-spouse-parent");
         }
       }
     }
@@ -109,15 +147,15 @@ export function obituaryEdges(o: Obit): NodeEdge[] {
     const sp = spouses[0];
     const conf = sp.relation === "spouse" ? (hasStepChildren ? 0.6 : 0.7) : 0.55;
     for (const c of children)
-      if (!c.qualifier || c.qualifier === "adoptive") e(sp, c, "parent", null, conf, `child of the subject; ${sp.fullName} is the only spouse named`);
+      if (!c.qualifier || c.qualifier === "adoptive") e(sp, c, "parent", null, conf, `child of the subject; ${sp.fullName} is the only spouse named`, "only-spouse-parent");
   }
   // The subject's parents are probably also the parents of the listed siblings.
   for (const p of parents)
-    for (const s of siblings) if (!s.qualifier) e(p, s, "parent", null, 0.8, "sibling of the subject; parents named");
+    for (const s of siblings) if (!s.qualifier) e(p, s, "parent", null, 0.8, "sibling of the subject; parents named", "parents-of-siblings");
   // Siblings of the subject are siblings of each other.
   const full = siblings.filter((s) => !s.qualifier);
   for (let i = 0; i < full.length; i++)
-    for (let j = i + 1; j < full.length; j++) e(full[i], full[j], "sibling", null, 0.85, "both siblings of the subject");
+    for (let j = i + 1; j < full.length; j++) e(full[i], full[j], "sibling", null, 0.85, "both siblings of the subject", "co-siblings");
   return out;
 }
 
@@ -143,7 +181,7 @@ export function combineEdges(
   integ: Integrity,
 ): Map<string, Edge> {
   // Per edge key: best confidence from each obituary, qualifier votes.
-  const acc = new Map<string, { a: string; b: string; type: EdgeType; perObit: Map<string, number>; quals: Map<string, number>; why: Set<string> }>();
+  const acc = new Map<string, { a: string; b: string; type: EdgeType; perObit: Map<string, number>; sup: Map<string, Support>; quals: Map<string, number>; why: Set<string> }>();
   for (const ne of nodeEdges) {
     let a = personOf(ne.a), b = personOf(ne.b);
     if (a === b) {
@@ -154,8 +192,13 @@ export function combineEdges(
     const c = ne.conf * memb(ne.a) * memb(ne.b);
     const k = key(a, b, ne.type);
     let x = acc.get(k);
-    if (!x) acc.set(k, (x = { a, b, type: ne.type, perObit: new Map(), quals: new Map(), why: new Set() }));
+    if (!x) acc.set(k, (x = { a, b, type: ne.type, perObit: new Map(), sup: new Map(), quals: new Map(), why: new Set() }));
     x.perObit.set(ne.obit, Math.max(x.perObit.get(ne.obit) ?? 0, c));
+    // One support per notice: a direct statement beats an inference, then the stronger.
+    const prev = x.sup.get(ne.obit);
+    const d = DIRECT_BASIS.has(ne.basis), pd = prev ? DIRECT_BASIS.has(prev.basis) : false;
+    if (!prev || (d && !pd) || (d === pd && c > prev.conf))
+      x.sup.set(ne.obit, { obit: ne.obit, conf: c, basis: ne.basis, a: ne.a, b: ne.b, why: ne.why });
     const q = ne.qualifier ?? "";
     x.quals.set(q, (x.quals.get(q) ?? 0) + c);
     if (x.why.size < 6) x.why.add(`${ne.obit}: ${ne.why}`);
@@ -175,6 +218,7 @@ export function combineEdges(
       evidence: [...x.perObit.keys()].sort(),
       why: [...x.why],
       inferred: false,
+      support: [...x.sup.values()].sort((p, q) => (p.obit < q.obit ? -1 : 1)),
     });
   }
   return edges;
@@ -189,7 +233,9 @@ export function inferSiblings(edges: Map<string, Edge>) {
     (childrenOf.get(e.a) ?? childrenOf.set(e.a, []).get(e.a)!).push(e);
     (parentsOf.get(e.b) ?? parentsOf.set(e.b, []).get(e.b)!).push(e);
   }
-  const support = new Map<string, { a: string; b: string; cs: number[]; ev: Set<string>; via: string[] }>();
+  const support = new Map<string, { a: string; b: string; cs: number[]; ev: Set<string>; via: string[]; sup: Map<string, Support> }>();
+  // The best support of a parent edge, as indirect evidence that its child shares that parent.
+  const best = (e: Edge) => e.support.reduce((p, q) => (DIRECT_BASIS.has(q.basis) && !DIRECT_BASIS.has(p.basis)) || q.conf > p.conf ? q : p);
   for (const [parent, kids] of childrenOf) {
     if (kids.length < 2 || kids.length > 40) continue;
     for (let i = 0; i < kids.length; i++) {
@@ -199,10 +245,15 @@ export function inferSiblings(edges: Map<string, Edge>) {
         if (a > b) [a, b] = [b, a];
         const k = key(a, b, "sibling");
         let s = support.get(k);
-        if (!s) support.set(k, (s = { a, b, cs: [], ev: new Set(), via: [] }));
+        if (!s) support.set(k, (s = { a, b, cs: [], ev: new Set(), via: [], sup: new Map() }));
         s.cs.push(kids[i].confidence * kids[j].confidence * 0.95);
         for (const o of [...kids[i].evidence, ...kids[j].evidence]) s.ev.add(o);
         s.via.push(parent);
+        for (const pe of [kids[i], kids[j]]) {
+          if (!pe.support.length) continue;
+          const b0 = best(pe);
+          if (!s.sup.has(b0.obit)) s.sup.set(b0.obit, { ...b0, basis: "shared-parent", why: `shares parent ${parent}: ${b0.why}` });
+        }
       }
     }
   }
@@ -220,6 +271,8 @@ export function inferSiblings(edges: Map<string, Edge>) {
       existing.confidence = noisyOr([existing.confidence, inferred]);
       for (const o of s.ev) if (!existing.evidence.includes(o)) existing.evidence.push(o);
       existing.evidence.sort();
+      for (const sp of s.sup.values()) if (!existing.support.some((x) => x.obit === sp.obit)) existing.support.push(sp);
+      existing.support.sort((p, q) => (p.obit < q.obit ? -1 : 1));
       if (!existing.qualifier && qualifier) existing.qualifier = qualifier;
       continue;
     }
@@ -232,12 +285,25 @@ export function inferSiblings(edges: Map<string, Edge>) {
       evidence: [...s.ev].sort(),
       why: [`inferred: share parent(s) ${s.via.join(", ")}`],
       inferred: true,
+      support: [...s.sup.values()].sort((p, q) => (p.obit < q.obit ? -1 : 1)),
     });
   }
 }
 
-/** Remove contradictions, parent cycles, extra parents and weak edges. */
-export function enforceIntegrity(edges: Map<string, Edge>, integ: Integrity) {
+export interface Dropped {
+  edge: Edge;
+  reason: "contradiction" | "extra-parent" | "cycle" | "below-threshold" | "same-person";
+  over: Edge[]; // the edges kept instead
+}
+
+/**
+ * Remove contradictions, parent cycles, extra parents and weak edges.
+ * `rank` orders competing edges before confidence does (a judged or researched
+ * proof level outranks the model's score). Returns what was dropped and why.
+ */
+export function enforceIntegrity(edges: Map<string, Edge>, integ: Integrity, rank: (e: Edge) => number = () => 0): Dropped[] {
+  const dropped: Dropped[] = [];
+  const order = (x: Edge, y: Edge) => rank(y) - rank(x) || y.confidence - x.confidence;
   // Contradictory types for the same pair: keep the strongest.
   const byPair = new Map<string, Edge[]>();
   for (const e of edges.values()) {
@@ -246,10 +312,11 @@ export function enforceIntegrity(edges: Map<string, Edge>, integ: Integrity) {
   }
   for (const list of byPair.values()) {
     if (list.length < 2) continue;
-    list.sort((x, y) => y.confidence - x.confidence);
+    list.sort(order);
     for (const e of list.slice(1)) {
       edges.delete(key(e.a, e.b, e.type));
       integ.contradictions++;
+      dropped.push({ edge: e, reason: "contradiction", over: [list[0]] });
     }
   }
   // More than two natural parents: keep the two strongest.
@@ -259,26 +326,30 @@ export function enforceIntegrity(edges: Map<string, Edge>, integ: Integrity) {
       (parentsOf.get(e.b) ?? parentsOf.set(e.b, []).get(e.b)!).push(e);
   for (const list of parentsOf.values()) {
     if (list.length <= 2) continue;
-    list.sort((x, y) => y.confidence - x.confidence);
+    list.sort(order);
     for (const e of list.slice(2)) {
       edges.delete(key(e.a, e.b, e.type));
       integ.extraParents++;
+      dropped.push({ edge: e, reason: "extra-parent", over: list.slice(0, 2) });
     }
   }
   // Parent cycles: drop the weakest edge of each cycle until none remain.
   for (;;) {
     const cyc = findParentCycle(edges);
     if (!cyc) break;
-    cyc.sort((x, y) => x.confidence - y.confidence);
+    cyc.sort((x, y) => -order(x, y));
     edges.delete(key(cyc[0].a, cyc[0].b, "parent"));
     integ.cycleEdges++;
+    dropped.push({ edge: cyc[0], reason: "cycle", over: cyc.slice(1) });
   }
   for (const [k, e] of edges) {
     if (e.confidence < 0.5) {
       edges.delete(k);
       integ.belowThreshold++;
+      dropped.push({ edge: e, reason: "below-threshold", over: [] });
     }
   }
+  return dropped;
 }
 
 function findParentCycle(edges: Map<string, Edge>): Edge[] | null {
@@ -334,7 +405,7 @@ const CONTEXT_REL = new Set<Relation>(["sibling", "child", "parent"]);
 const namesOf = (n: PNode) => [...n.givenToks, ...n.nicknames.map(fold)];
 
 /** m's first name or a nickname is the same as, or a variant of, one of n's names; surnames meet. */
-function namesFit(m: PNode, n: PNode): boolean {
+export function namesFit(m: PNode, n: PNode): boolean {
   if (!m.givenToks.length || !n.givenToks.length) return false;
   if (m.sKeys.length && n.sKeys.length && !m.sKeys.some((k) => n.sKeys.includes(k))) return false;
   const mine = [m.givenToks[0], ...m.nicknames.map(fold)];
@@ -410,14 +481,17 @@ export function sameByContext(
 }
 
 /** Drop sibling and parent edges between the pairs sameByContext found. */
-export function dropSameByContext(edges: Map<string, Edge>, pairs: Set<string>, integ: Integrity) {
+export function dropSameByContext(edges: Map<string, Edge>, pairs: Set<string>, integ: Integrity): Dropped[] {
   const people = new Set<string>();
+  const dropped: Dropped[] = [];
   for (const [k, e] of edges) {
     if (e.type === "spouse") continue;
     if (!pairs.has(e.a < e.b ? `${e.a}|${e.b}` : `${e.b}|${e.a}`)) continue;
     edges.delete(k);
     integ.sameByContext++;
     people.add(e.a).add(e.b);
+    dropped.push({ edge: e, reason: "same-person", over: [] });
   }
   integ.sameByContextPeople = people.size;
+  return dropped;
 }

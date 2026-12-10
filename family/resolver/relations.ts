@@ -207,21 +207,23 @@ export type EdgeType = "parent" | "spouse" | "sibling";
 /**
  * Edge between a relative M and its via-person V (both relatives of the same
  * subject), by (relation of V, relation of M). "MV" = M is parent of V,
- * "VM" = V is parent of M.
+ * "VM" = V is parent of M. `descent`: a blood line the extraction may have
+ * grouped by surname alone (graph.ts checks the text for a tie); the others
+ * are in-law conventions the notice states.
  */
-export const VIA_EDGES: Record<string, { type: EdgeType; dir: "MV" | "VM" | "sym"; conf: number }> = {
-  "child>grandchild": { type: "parent", dir: "VM", conf: 0.9 },
-  "child_in_law>grandchild": { type: "parent", dir: "VM", conf: 0.85 },
-  "grandchild>great_grandchild": { type: "parent", dir: "VM", conf: 0.9 },
-  "great_grandchild>great_great_grandchild": { type: "parent", dir: "VM", conf: 0.9 },
+export const VIA_EDGES: Record<string, { type: EdgeType; dir: "MV" | "VM" | "sym"; conf: number; descent?: true }> = {
+  "child>grandchild": { type: "parent", dir: "VM", conf: 0.9, descent: true },
+  "child_in_law>grandchild": { type: "parent", dir: "VM", conf: 0.85, descent: true },
+  "grandchild>great_grandchild": { type: "parent", dir: "VM", conf: 0.9, descent: true },
+  "great_grandchild>great_great_grandchild": { type: "parent", dir: "VM", conf: 0.9, descent: true },
   "grandchild>grandchild_in_law": { type: "spouse", dir: "sym", conf: 0.85 },
-  "sibling>niece_nephew": { type: "parent", dir: "VM", conf: 0.9 },
-  "sibling_in_law>niece_nephew": { type: "parent", dir: "VM", conf: 0.85 },
-  "niece_nephew>grand_niece_nephew": { type: "parent", dir: "VM", conf: 0.9 },
-  "parent>grandparent": { type: "parent", dir: "MV", conf: 0.9 },
-  "grandparent>great_grandparent": { type: "parent", dir: "MV", conf: 0.9 },
-  "parent>aunt_uncle": { type: "sibling", dir: "sym", conf: 0.85 },
-  "aunt_uncle>cousin": { type: "parent", dir: "VM", conf: 0.85 },
+  "sibling>niece_nephew": { type: "parent", dir: "VM", conf: 0.9, descent: true },
+  "sibling_in_law>niece_nephew": { type: "parent", dir: "VM", conf: 0.85, descent: true },
+  "niece_nephew>grand_niece_nephew": { type: "parent", dir: "VM", conf: 0.9, descent: true },
+  "parent>grandparent": { type: "parent", dir: "MV", conf: 0.9, descent: true },
+  "grandparent>great_grandparent": { type: "parent", dir: "MV", conf: 0.9, descent: true },
+  "parent>aunt_uncle": { type: "sibling", dir: "sym", conf: 0.85, descent: true },
+  "aunt_uncle>cousin": { type: "parent", dir: "VM", conf: 0.85, descent: true },
   "spouse>parent_in_law": { type: "parent", dir: "MV", conf: 0.9 },
   "spouse>sibling_in_law": { type: "sibling", dir: "sym", conf: 0.85 },
   "child>child_in_law": { type: "spouse", dir: "sym", conf: 0.9 },
