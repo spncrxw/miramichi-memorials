@@ -7,19 +7,23 @@ import { GarlandDivider } from "@/components/Flora";
 import { Portrait } from "@/components/Portrait";
 import { RiverLine } from "@/components/RiverLine";
 import { FamilyTree } from "@/components/family/FamilyTree";
-import { PossibleNote } from "@/components/family/PossibleNote";
+import { ProofLegend } from "@/components/family/ProofLegend";
 import { RelativesList } from "@/components/family/RelativesList";
 import {
   firstName,
   fmtPartialDate,
+  LEVEL_LABELS,
   lifeYears,
 } from "@/components/family/format";
 import {
   getFamilyView,
   getObituaryTitles,
   getOwnObituary,
+  getRelationshipEvidence,
   listPersonObituaries,
   parseNicknames,
+  relIdsOf,
+  SHOWN_LEVELS,
   type FamilyView,
 } from "@/lib/family";
 import { describeResting, getBurial } from "@/lib/cemetery";
@@ -41,7 +45,7 @@ function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** "Son of Angus and Flora MacTavish; married Marie Savoie; 7 children." */
+/** "Son of Angus and Flora MacTavish; married Marie Savoie; 7 children." Proven and probable links only. */
 function summary(view: FamilyView): string {
   const parts: string[] = [];
   const confirmed = <T extends { possible: boolean }>(xs: T[]) => xs.filter((x) => !x.possible);
@@ -102,14 +106,18 @@ export default async function PersonPage({ params }: Props) {
     ...view.children,
     ...view.grandchildren,
   ];
-  const possibleEvidence = all.filter((r) => r.possible).flatMap((r) => r.evidence);
+  // Sources for every link shown: evidence rows where the pipeline has
+  // written them, else the obituaries the resolver read the link from.
+  const readFrom = all.flatMap((r) => r.links.flatMap((l) => l.obituaryIds));
 
-  const [mentions, own, obituaryTitles, burial] = await Promise.all([
+  const [mentions, own, obituaryTitles, evidence, burial] = await Promise.all([
     listPersonObituaries(p.id),
     p.obituary_id ? getOwnObituary(p.obituary_id) : Promise.resolve(null),
-    getObituaryTitles(possibleEvidence),
+    getObituaryTitles(readFrom),
+    getRelationshipEvidence(relIdsOf(all)),
     p.obituary_id ? getBurial(p.obituary_id).catch(() => null) : Promise.resolve(null),
   ]);
+  const names = new Map([p, ...all.map((r) => r.person)].map((x) => [x.id, x.display_name]));
   const resting = describeResting(burial);
   const portrait = own ? portraitSrc(own, "mmportrait") : null;
   const named = mentions.filter((m) => m.role === "mentioned");
@@ -132,7 +140,10 @@ export default async function PersonPage({ params }: Props) {
   const lifeLine =
     born && died ? `${born} — ${died}` : died ? `Died ${died}` : born ? `Born ${born}` : null;
   const hasRelatives = all.length > 0;
-  const hasPossible = all.some((r) => r.possible);
+  const levelCounts = SHOWN_LEVELS.map((level) => ({
+    level,
+    n: all.filter((r) => r.level === level).length,
+  })).filter((c) => c.n > 0);
   const first = firstName(p);
 
   const personLd = jsonLd({
@@ -145,7 +156,7 @@ export default async function PersonPage({ params }: Props) {
     birthDate: p.birth_date ?? undefined,
     deathDate: p.death_date ?? undefined,
     url: `${siteUrl}/person/${p.id}`,
-    // Only confirmed, direct links go into structured data.
+    // Only proven or probable, direct links go into structured data.
     parent: view.parents
       .filter((r) => !r.possible && !r.qualifier)
       .map((r) => ({ "@type": "Person", name: r.person.display_name, url: `${siteUrl}/person/${r.person.id}` })),
@@ -230,12 +241,12 @@ export default async function PersonPage({ params }: Props) {
               automatically from obituaries, so it can be incomplete or mistaken.
             </p>
             <FamilyTree view={view} />
-            {hasPossible && <PossibleNote className="mx-auto mt-5 max-w-2xl" />}
+            <ProofLegend className="mx-auto mt-6 max-w-2xl" />
 
             <h2 id="relatives-heading" className="eyebrow pt-12 pb-4 text-center">
               Relatives by relation
             </h2>
-            <RelativesList view={view} obituaryTitles={obituaryTitles} />
+            <RelativesList view={view} sources={{ evidence, obituaryTitles, names }} />
           </>
         ) : (
           <p className="mx-auto max-w-xl py-6 text-center text-[var(--ink-soft)]">
@@ -285,7 +296,11 @@ export default async function PersonPage({ params }: Props) {
           {hasRelatives && (
             <>
               {" "}
-              Relationships shown: {all.length} ({all.filter((r) => r.possible).length} possible).
+              Relationships shown: {all.length} (
+              {levelCounts
+                .map((c) => `${c.n} ${LEVEL_LABELS[c.level].toLowerCase()}`)
+                .join(", ")}
+              ).
             </>
           )}
         </p>

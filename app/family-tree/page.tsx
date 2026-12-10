@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { VioletSprig } from "@/components/Flora";
 import { PersonResult } from "@/components/family/PersonResult";
-import { PossibleNote } from "@/components/family/PossibleNote";
+import { ProofLegend } from "@/components/family/ProofLegend";
 import {
   countPeople,
   listPeopleBySurname,
@@ -88,11 +88,26 @@ export default async function FamilyTreePage({
           brothers and sisters, children and grandchildren. This tree connects
           them, so you can follow a family from one notice to the next.
         </p>
-        <p className="pb-6 text-[0.95rem] leading-relaxed text-[var(--ink-soft)]">
+        <p className="pb-3 text-[0.95rem] leading-relaxed text-[var(--ink-soft)]">
           It is built <strong className="font-medium text-[var(--ink)]">automatically</strong>{" "}
           by reading the obituary text, not by a genealogist, so it can contain
           mistakes: two people with the same name may be joined, or one person
           split in two. Every page links back to the notices it came from.
+        </p>
+        <p className="pb-6 text-[0.95rem] leading-relaxed text-[var(--ink-soft)]">
+          Links are being checked against the obituaries and, for some
+          families, against public records such as birth and marriage
+          registrations, censuses and cemetery records. Each is marked{" "}
+          <strong className="font-medium text-[var(--ink)]">proven</strong>,{" "}
+          <strong className="font-medium text-[var(--ink)]">probable</strong>,{" "}
+          <strong className="font-medium text-[var(--ink)]">possible</strong> or{" "}
+          <strong className="font-medium text-[var(--ink)]">unproven</strong>, with
+          its sources listed. Links the evidence shows to be wrong are taken
+          out of the tree.{" "}
+          <a href="#proof-legend-heading" className="underline">
+            What the levels mean
+          </a>
+          .
         </p>
 
         <form action="/family-tree" method="get" role="search" className="flex gap-2">
@@ -189,11 +204,8 @@ export default async function FamilyTreePage({
         </div>
       ) : results ? (
         <Results results={results} params={params} heading={q ? `“${q}”` : (surname ?? "")} />
-      ) : (
-        <div className="mx-auto max-w-2xl py-10">
-          <PossibleNote />
-        </div>
-      )}
+      ) : null}
+      <ProofLegend className="mx-auto max-w-2xl py-10" />
     </div>
   );
 }
@@ -257,7 +269,6 @@ function Results({
           )}
         </nav>
       )}
-      <PossibleNote className="mx-auto mt-12 max-w-2xl" />
     </section>
   );
 }

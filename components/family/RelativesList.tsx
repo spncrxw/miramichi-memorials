@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { FamilyView, Relation, Relative } from "@/lib/family";
 import { GROUP_TITLES, lifeYears, relationLabel } from "@/components/family/format";
+import { ProofBadge } from "@/components/family/ProofBadge";
+import { RelationshipSources, type SourceData } from "@/components/family/RelationshipSources";
 
 const ORDER: Relation[] = ["parent", "spouse", "sibling", "child", "grandparent", "grandchild"];
 
@@ -23,16 +25,10 @@ function groupOf(view: FamilyView, relation: Relation): Relative[] {
 
 /**
  * The family as plain lists by relation — how a screen reader (or a narrow
- * phone) best takes in the tree, and where each possible link explains
- * itself.
+ * phone) best takes in the tree, and where every link shows its proof
+ * level and the sources behind it.
  */
-export function RelativesList({
-  view,
-  obituaryTitles,
-}: {
-  view: FamilyView;
-  obituaryTitles: Map<string, { id: string; name: string }>;
-}) {
+export function RelativesList({ view, sources }: { view: FamilyView; sources: SourceData }) {
   const names = new Map(
     [
       ...view.parents,
@@ -58,7 +54,7 @@ export function RelativesList({
                 key={r.person.id}
                 r={r}
                 viaName={r.via ? names.get(r.via) : undefined}
-                obituaryTitles={obituaryTitles}
+                sources={sources}
               />
             ))}
           </ul>
@@ -71,14 +67,13 @@ export function RelativesList({
 function RelativeItem({
   r,
   viaName,
-  obituaryTitles,
+  sources,
 }: {
   r: Relative;
   viaName?: string;
-  obituaryTitles: Map<string, { id: string; name: string }>;
+  sources: SourceData;
 }) {
   const years = lifeYears(r.person);
-  const sources = r.evidence.map((id) => obituaryTitles.get(id)).filter((o) => o !== undefined);
   const notes: string[] = [];
   if (viaName) notes.push(r.relation === "grandparent" ? `parent of ${viaName}` : `child of ${viaName}`);
   if (r.inferred && !r.possible) notes.push("through a shared parent");
@@ -88,11 +83,7 @@ function RelativeItem({
     <li className="py-2.5">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="eyebrow !text-[0.66rem]">{relationLabel(r)}</span>
-        {r.possible && (
-          <span className="eyebrow rounded-full border border-dashed border-[var(--violet)] px-1.5 !text-[0.6rem] !tracking-[0.08em] !text-[var(--violet)]">
-            possible match
-          </span>
-        )}
+        <ProofBadge level={r.level} />
       </div>
       <Link
         href={`/person/${r.person.id}`}
@@ -104,28 +95,19 @@ function RelativeItem({
       {notes.length > 0 && (
         <p className="text-[0.92rem] leading-snug text-[var(--ink-soft)]">{notes.join(" · ")}</p>
       )}
-      {r.possible && (
+      {r.level === "possible" && (
         <p className="pt-1 text-[0.92rem] leading-snug text-[var(--ink-soft)]">
           {r.inferred
             ? "Suggested because they may share a parent, but the notices don't confirm it."
             : "The notices suggest this link but don't confirm it — it may be a different person with the same name."}
-          {sources.length > 0 && (
-            <>
-              {" "}
-              Based on{" "}
-              {sources.map((o, i) => (
-                <span key={o.id}>
-                  {i > 0 && (i === sources.length - 1 ? " and " : ", ")}
-                  <Link href={`/obituary/${o.id}`} className="underline">
-                    the obituary of {o.name}
-                  </Link>
-                </span>
-              ))}
-              .
-            </>
-          )}
         </p>
       )}
+      {r.level === "unproven" && (
+        <p className="pt-1 text-[0.92rem] leading-snug text-[var(--ink-soft)]">
+          Some evidence points against this link, or too little supports it. Check the sources before relying on it.
+        </p>
+      )}
+      <RelationshipSources r={r} data={sources} />
     </li>
   );
 }

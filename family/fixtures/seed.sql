@@ -14,7 +14,11 @@
 --   (Denise, mother of Liam), a wife (Carol, mother of Emma) and a stepson.
 -- Covers: step, half (inferred and stated), former, partner, 'possible' links,
 -- unknown is_deceased, maiden names, nicknames, and a person with many children.
+-- Then proof levels and evidence rows (all five levels; see the end).
 
+DELETE FROM relationship_evidence WHERE rel_id IN (
+  SELECT rel_id FROM relationships WHERE person_a LIKE 'p_fx_%' OR person_b LIKE 'p_fx_%'
+) OR obituary_id LIKE 'fixture-%';
 DELETE FROM relationships WHERE person_a LIKE 'p_fx_%' OR person_b LIKE 'p_fx_%';
 DELETE FROM person_obituaries WHERE person_id LIKE 'p_fx_%';
 DELETE FROM people WHERE id LIKE 'p_fx_%';
@@ -192,3 +196,85 @@ INSERT INTO relationships (person_a, person_b, type, qualifier, confidence, stat
 (min('p_fx_marie','p_fx_alcide'), max('p_fx_marie','p_fx_alcide'), 'sibling', NULL, 0.5, 'possible', '["fixture-james"]'),
 (min('p_fx_michael','p_fx_kevin'), max('p_fx_michael','p_fx_kevin'), 'sibling', 'half', 0.9, 'confirmed', '["fixture-helen"]'),
 (min('p_fx_robert','p_fx_anne'), max('p_fx_robert','p_fx_anne'), 'sibling', NULL, 0.9, 'confirmed', '["fixture-james"]');
+
+-- ---------------------------------------------------------------------------
+-- proof levels and evidence (migrations/0005_relationship_evidence.sql).
+-- Every fixture link gets its rel_id; a few get an explicit proof level, so
+-- the rest exercise the fallback (confirmed -> probable, possible -> possible).
+-- Covers all five levels, obituary and external sources, contradicting
+-- evidence and proof arguments. Records outside the archive are invented and
+-- point at example.org.
+
+UPDATE relationships SET rel_id = 'r_846886391f5a159d', proof_level = 'proven', proof_argument = 'Donald''s own notice names Angus as his father, and the 1925 birth registration names the same parents. Two independent records agree; nothing contradicts them.' WHERE person_a = 'p_fx_angus' AND person_b = 'p_fx_donald' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_ad5e76e05465320e', proof_level = 'proven', proof_argument = NULL WHERE person_a = 'p_fx_flora' AND person_b = 'p_fx_donald' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_19e7b08d623bbf4d', proof_level = 'probable', proof_argument = NULL WHERE person_a = 'p_fx_angus' AND person_b = 'p_fx_ruth' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_669e7ac24ad4d2be', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_flora' AND person_b = 'p_fx_ruth' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_145130a96216d613', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_remi' AND person_b = 'p_fx_marie' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_34cef5a90890eea8', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_yvonne' AND person_b = 'p_fx_marie' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_88fe1ef50b997fee', proof_level = 'possible', proof_argument = 'Alcide appears in Rémi Savoie''s household in the 1931 census, but the relationship column is illegible: he may be a son, a nephew or a boarder. No notice names him as Rémi''s son.' WHERE person_a = 'p_fx_remi' AND person_b = 'p_fx_alcide' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_db9ed4587226024c', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_john' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_0ee302dcfc6a5562', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_maryellen' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_9e399bf9b0c76120', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_james' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_1bbc6a01a332ad50', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_anne' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_dab30bb38100b0f5', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_robert' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_5db919f9cc54bc0e', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_catherine' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_93f520b68642b3f8', proof_level = 'proven', proof_argument = 'Donald''s notice names Michael as his son; Helen''s notice, written by a different informant eleven years later, names Michael MacTavish as her son and Donald as her husband. The two notices agree.' WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_michael' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_c1e4c15ea371403b', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_kevin' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_19c34226d144f784', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_marie' AND person_b = 'p_fx_john' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_dc7174ed4b3e35cb', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_marie' AND person_b = 'p_fx_maryellen' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_cb8429ed0af5a08d', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_marie' AND person_b = 'p_fx_james' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_dffd10808a5f62c7', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_marie' AND person_b = 'p_fx_anne' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_3e50fdf43083dcba', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_marie' AND person_b = 'p_fx_robert' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_ec20fe0f65c08b17', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_marie' AND person_b = 'p_fx_catherine' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_82734309ab57489e', proof_level = 'probable', proof_argument = NULL WHERE person_a = 'p_fx_helen' AND person_b = 'p_fx_michael' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_73dd63388ce8189e', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_helen' AND person_b = 'p_fx_kevin' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_428d1e73162de632', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_gerald' AND person_b = 'p_fx_kevin' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_a23f25d8567f9123', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_john' AND person_b = 'p_fx_sarah' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_d3d61c98d1393a2a', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_john' AND person_b = 'p_fx_ian' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_6f54fb76787bd7f3', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_linda' AND person_b = 'p_fx_sarah' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_de57380a5c586365', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_linda' AND person_b = 'p_fx_ian' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_e55ec055da7e4ee0', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_maryellen' AND person_b = 'p_fx_owen' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_99089b023aebdb88', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_maryellen' AND person_b = 'p_fx_kate' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_c1e54ddf99e20033', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_peter' AND person_b = 'p_fx_owen' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_8e1deea4a39d3470', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_peter' AND person_b = 'p_fx_kate' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_afeca2ce3c5abc9b', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_james' AND person_b = 'p_fx_liam' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_14f7437c628a6ede', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_james' AND person_b = 'p_fx_emma' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_98443e52d15fcfc3', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_james' AND person_b = 'p_fx_tyler' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_9c237aafb1aa917d', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_denise' AND person_b = 'p_fx_liam' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_8b8d281b6de44553', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_carol' AND person_b = 'p_fx_emma' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_77b3e49e46bae574', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_carol' AND person_b = 'p_fx_tyler' AND type = 'parent';
+UPDATE relationships SET rel_id = 'r_1e1a841f301956c4', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_angus' AND person_b = 'p_fx_flora' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_d8e1cfa4b3e2e392', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_remi' AND person_b = 'p_fx_yvonne' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_0d8485952369dfc9', proof_level = 'proven', proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_marie' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_249c28ea9d92b5b4', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_helen' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_00a83e91e0da306a', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_gerald' AND person_b = 'p_fx_helen' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_817f5af4922c038b', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_john' AND person_b = 'p_fx_linda' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_9fa5dc0021f2e29e', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_maryellen' AND person_b = 'p_fx_peter' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_d92ba971fee82b9e', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_carol' AND person_b = 'p_fx_james' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_dad6bbed34ad71d5', proof_level = 'disproven', proof_argument = 'James''s notice names Denise only as the mother of his son Liam, never as his wife, and no marriage of James and Denise is registered. The former-marriage link was a misreading; it is removed, and Denise stays linked as Liam''s mother.' WHERE person_a = 'p_fx_denise' AND person_b = 'p_fx_james' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_b51c39695782293d', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_anne' AND person_b = 'p_fx_dale' AND type = 'spouse';
+UPDATE relationships SET rel_id = 'r_b9fcb234f43c207d', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_ruth' AND type = 'sibling';
+UPDATE relationships SET rel_id = 'r_3c848e07eab908d2', proof_level = 'probable', proof_argument = NULL WHERE person_a = 'p_fx_ruth' AND person_b = 'p_fx_thomas' AND type = 'sibling';
+UPDATE relationships SET rel_id = 'r_ef1751c755a164eb', proof_level = 'unproven', proof_argument = 'Ruth''s notice names a brother Thomas, but Donald''s own notice lists only his sister Ruth, and the 1931 census of Angus MacTavish''s household shows Donald and Ruth with no Thomas. Thomas may be a half-brother or a brother-in-law. Left unproven until a birth or baptism record is found.' WHERE person_a = 'p_fx_donald' AND person_b = 'p_fx_thomas' AND type = 'sibling';
+UPDATE relationships SET rel_id = 'r_7a892a83a69143ff', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_alcide' AND person_b = 'p_fx_marie' AND type = 'sibling';
+UPDATE relationships SET rel_id = 'r_963d7319814e5d31', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_kevin' AND person_b = 'p_fx_michael' AND type = 'sibling';
+UPDATE relationships SET rel_id = 'r_6c57d0b52ecdc7e0', proof_level = NULL, proof_argument = NULL WHERE person_a = 'p_fx_anne' AND person_b = 'p_fx_robert' AND type = 'sibling';
+
+INSERT INTO relationship_evidence (rel_id, source_type, obituary_id, citation, url, quote, verdict, source_class, information, evidence, added_by, added_at) VALUES
+('r_846886391f5a159d', 'obituary', 'fixture-donald', '"Donald "Donnie" MacTavish," obituary, Riverbend Funeral Home (fixture), 4 March 2008.', NULL, 'he was the son of the late Angus and Flora (Doucet) MacTavish', 'supports', 'authored', 'secondary', 'direct', 'resolver', '2026-12-10T00:00:00Z'),
+('r_846886391f5a159d', 'vital_record', NULL, 'New Brunswick, birth registration, Donald MacTavish, 14 June 1925, Chatham, Northumberland County; father Angus MacTavish, mother Flora Doucet (fictional fixture record).', 'https://example.org/fixture/panb/birth/1925-donald-mactavish', 'Father: Angus MacTavish. Mother: Flora Doucet.', 'supports', 'original', 'primary', 'direct', 'research agent', '2026-12-10T00:00:00Z'),
+('r_ad5e76e05465320e', 'obituary', 'fixture-donald', '"Donald "Donnie" MacTavish," obituary, Riverbend Funeral Home (fixture), 4 March 2008.', NULL, 'he was the son of the late Angus and Flora (Doucet) MacTavish', 'supports', 'authored', 'secondary', 'direct', 'resolver', '2026-12-10T00:00:00Z'),
+('r_ad5e76e05465320e', 'vital_record', NULL, 'New Brunswick, birth registration, Donald MacTavish, 14 June 1925, Chatham, Northumberland County; father Angus MacTavish, mother Flora Doucet (fictional fixture record).', 'https://example.org/fixture/panb/birth/1925-donald-mactavish', 'Father: Angus MacTavish. Mother: Flora Doucet.', 'supports', 'original', 'primary', 'direct', 'research agent', '2026-12-10T00:00:00Z'),
+('r_19e7b08d623bbf4d', 'obituary', 'fixture-ruth', '"Ruth Ward," obituary, Riverbend Funeral Home (fixture), 10 October 2015.', NULL, 'She was the daughter of the late Angus and Flora MacTavish.', 'supports', 'authored', 'secondary', 'direct', 'resolver', '2026-12-10T00:00:00Z'),
+('r_93f520b68642b3f8', 'obituary', 'fixture-donald', '"Donald "Donnie" MacTavish," obituary, Riverbend Funeral Home (fixture), 4 March 2008.', NULL, 'his children … Catherine Daley of Nelson and Michael of Miramichi', 'supports', 'authored', 'primary', 'direct', 'resolver', '2026-12-10T00:00:00Z'),
+('r_93f520b68642b3f8', 'obituary', 'fixture-helen', '"Helen MacTavish," obituary, Riverbend Funeral Home (fixture), 22 May 2019.', NULL, 'predeceased by her husband Donald MacTavish. She is survived by her sons Kevin Hachey of Moncton and Michael MacTavish of Miramichi', 'supports', 'authored', 'primary', 'indirect', 'judge agent', '2026-12-10T00:00:00Z'),
+('r_82734309ab57489e', 'obituary', 'fixture-helen', '"Helen MacTavish," obituary, Riverbend Funeral Home (fixture), 22 May 2019.', NULL, 'her sons Kevin Hachey of Moncton and Michael MacTavish of Miramichi', 'supports', 'authored', 'primary', 'direct', 'resolver', '2026-12-10T00:00:00Z'),
+('r_88fe1ef50b997fee', 'census', NULL, '1931 Census of Canada, Northumberland County, New Brunswick, Neguac, household of Rémi Savoie: Alcide Savoie, age 1, relationship illegible (fictional fixture record).', 'https://example.org/fixture/lac/census-1931/neguac-savoie', NULL, 'supports', 'original', 'undetermined', 'indirect', 'research agent', '2026-12-10T00:00:00Z'),
+('r_0d8485952369dfc9', 'obituary', 'fixture-donald', '"Donald "Donnie" MacTavish," obituary, Riverbend Funeral Home (fixture), 4 March 2008.', NULL, 'He was predeceased by his first wife Marie (Savoie) MacTavish.', 'supports', 'authored', 'primary', 'direct', 'resolver', '2026-12-10T00:00:00Z'),
+('r_0d8485952369dfc9', 'obituary', 'fixture-james', '"James "Jim" MacTavish," obituary, Riverbend Funeral Home (fixture), 31 August 2020.', NULL, 'He was predeceased by his parents Donald and Marie MacTavish.', 'supports', 'authored', 'secondary', 'indirect', 'resolver', '2026-12-10T00:00:00Z'),
+('r_0d8485952369dfc9', 'cemetery', NULL, 'St. Michael''s Cemetery (fixture), Chatham, New Brunswick, MacTavish headstone: "Donald MacTavish 1925–2008 / his wife Marie Savoie 1928–1975" (fictional fixture record).', 'https://example.org/fixture/cemetery/st-michaels/mactavish', 'Donald MacTavish 1925–2008 / his wife Marie Savoie 1928–1975', 'supports', 'original', 'secondary', 'direct', 'research agent', '2026-12-10T00:00:00Z'),
+('r_ef1751c755a164eb', 'obituary', 'fixture-ruth', '"Ruth Ward," obituary, Riverbend Funeral Home (fixture), 10 October 2015.', NULL, 'She leaves her brother Thomas MacTavish of Bathurst … She was predeceased by her brother Donald.', 'supports', 'authored', 'primary', 'indirect', 'resolver', '2026-12-10T00:00:00Z'),
+('r_ef1751c755a164eb', 'obituary', 'fixture-donald', '"Donald "Donnie" MacTavish," obituary, Riverbend Funeral Home (fixture), 4 March 2008.', NULL, 'and his sister Ruth Ward', 'contradicts', 'authored', 'primary', 'negative', 'judge agent', '2026-12-10T00:00:00Z'),
+('r_ef1751c755a164eb', 'census', NULL, '1931 Census of Canada, Northumberland County, New Brunswick, Chatham, household of Angus MacTavish: Angus, Flora, Donald (5), Ruth (3); no Thomas (fictional fixture record).', 'https://example.org/fixture/lac/census-1931/chatham-mactavish', NULL, 'contradicts', 'original', 'primary', 'negative', 'research agent', '2026-12-10T00:00:00Z'),
+('r_3c848e07eab908d2', 'obituary', 'fixture-ruth', '"Ruth Ward," obituary, Riverbend Funeral Home (fixture), 10 October 2015.', NULL, 'She leaves her brother Thomas MacTavish of Bathurst', 'supports', 'authored', 'primary', 'direct', 'resolver', '2026-12-10T00:00:00Z'),
+('r_dad6bbed34ad71d5', 'obituary', 'fixture-james', '"James "Jim" MacTavish," obituary, Riverbend Funeral Home (fixture), 31 August 2020.', NULL, 'his children Liam (mother Denise Arsenault) and Emma', 'contradicts', 'authored', 'primary', 'negative', 'judge agent', '2026-12-10T00:00:00Z');
