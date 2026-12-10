@@ -34,7 +34,7 @@ export default async function OgImage({
 
   const name = p?.display_name ?? "Miramichi Memorials";
   const years = p ? lifeYears(p) : null;
-  // Confirmed links only — a share card has no room to explain "possible".
+  // Proven and probable links only — a share card has no room to explain the rest.
   const counts: string[] = [];
   if (view) {
     const sure = <T extends { possible: boolean }>(xs: T[]) => xs.filter((x) => !x.possible).length;

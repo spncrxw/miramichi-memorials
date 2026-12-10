@@ -1,6 +1,7 @@
 import Link from "next/link";
-import type { FamilyLink, FamilyView, Relation, Relative } from "@/lib/family";
+import type { FamilyLink, FamilyView, Relation, Relative, ShownLevel } from "@/lib/family";
 import { GROUP_TITLES, lifeYears, relationLabel } from "@/components/family/format";
+import { LINE_STYLE, ProofBadge } from "@/components/family/ProofBadge";
 import { TreeScroller } from "@/components/family/TreeScroller";
 
 /**
@@ -11,7 +12,8 @@ import { TreeScroller } from "@/components/family/TreeScroller";
  * positions in rem (so the Display panel's larger text scales the whole
  * drawing), over an SVG layer of connecting lines. Each generation is a list,
  * so a screen reader hears "Parents, list, 2 items — Father, Donald…".
- * Possible links are dashed, in violet, and labelled on the node.
+ * Every node is labelled with its proof level; possible and unproven links
+ * are dashed, in violet. Disproven links never reach the view.
  */
 
 // Geometry, in rem.
@@ -144,7 +146,7 @@ function layout(view: FamilyView): { nodes: Placed[]; width: number; height: num
 
 interface Line {
   d: string;
-  possible: boolean;
+  level: ShownLevel;
 }
 
 function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Line[] {
@@ -187,7 +189,8 @@ function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Lin
       const y = a.y + H / 2;
       lines.push({
         d: `M${a.x + W} ${y}H${b.x}`,
-        possible: marriage?.possible ?? false,
+        // Two birth parents with no recorded marriage: as sure as their links to the child.
+        level: marriage?.level ?? "probable",
       });
       couples.set(`${a.id}|${b.id}`, { midX: (a.x + W + b.x) / 2, y });
       couples.set(`${b.id}|${a.id}`, { midX: (a.x + W + b.x) / 2, y });
@@ -204,7 +207,7 @@ function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Lin
       const yb = centre.y + H + 0.6;
       lines.push({
         d: `M${centre.x + W - 1.5} ${centre.y + H}V${yb}H${n.x + W / 2}V${n.y + H}`,
-        possible: l.possible,
+        level: l.level,
       });
     }
   }
@@ -217,7 +220,7 @@ function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Lin
     const ps = parentsIn(child);
     if (ps.length === 0) continue;
     const busBase = child.y - ROW_GAP / 2;
-    const drops: { x: number; y: number; possible: boolean; key: string }[] = [];
+    const drops: { x: number; y: number; level: ShownLevel; key: string }[] = [];
     // One line from a couple's join when two of the parents are a couple
     // (birth parents first); any other parent (a step-parent) gets its own.
     let rest = ps;
@@ -225,9 +228,9 @@ function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Lin
       for (let j = i + 1; j < ps.length; j++) {
         const [a, b] = [ps[i], ps[j]];
         const pair = couples.get(`${a.node.id}|${b.node.id}`);
-        if (!pair || a.link.possible !== b.link.possible) continue;
+        if (!pair || a.link.level !== b.link.level) continue;
         if ((a.link.qualifier === "step") !== (b.link.qualifier === "step")) continue;
-        drops.push({ x: pair.midX, y: pair.y, possible: a.link.possible, key: `${pair.midX}` });
+        drops.push({ x: pair.midX, y: pair.y, level: a.link.level, key: `${pair.midX}` });
         rest = ps.filter((_, k) => k !== i && k !== j);
         break outer;
       }
@@ -236,7 +239,7 @@ function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Lin
       drops.push({
         x: p.node.x + W / 2,
         y: p.node.y + H,
-        possible: p.link.possible,
+        level: p.link.level,
         key: `${p.node.x}`,
       });
     }
@@ -251,7 +254,7 @@ function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Lin
       const cx = child.x + W / 2;
       lines.push({
         d: `M${drop.x} ${drop.y}V${bus}H${cx}V${child.y}`,
-        possible: drop.possible,
+        level: drop.level,
       });
     }
   }
@@ -263,12 +266,14 @@ function connectors(nodes: Placed[], links: FamilyLink[], centreId: string): Lin
       const yb = n.y - 0.9;
       lines.push({
         d: `M${n.x + W / 2} ${n.y}V${yb}H${centre.x + W / 2}V${centre.y}`,
-        possible: n.rel.possible,
+        level: n.rel.level,
       });
     }
   }
   return lines;
 }
+
+const LINE_ORDER: ShownLevel[] = ["probable", "proven", "possible", "unproven"];
 
 function NodeBox({ node }: { node: Placed }) {
   const style = {
@@ -285,7 +290,11 @@ function NodeBox({ node }: { node: Placed }) {
       <Link
         href={`/person/${r.person.id}`}
         className={`relative flex h-full flex-col justify-center rounded-md border bg-[var(--paper-raised)] px-3 py-2 text-left no-underline transition-colors hover:border-[var(--river)] hover:bg-[var(--water)]/40 ${
-          r.possible ? "border-dashed border-[var(--violet)]" : "border-[var(--hairline)]"
+          r.level === "possible"
+            ? "border-dashed border-[var(--violet)]"
+            : r.level === "unproven"
+              ? "border-dotted border-[var(--violet)]"
+              : "border-[var(--hairline)]"
         }`}
       >
         <span className="eyebrow block truncate !text-[0.66rem]">{relationLabel(r)}</span>
@@ -297,11 +306,7 @@ function NodeBox({ node }: { node: Placed }) {
             {years}
           </span>
         )}
-        {r.possible && (
-          <span className="eyebrow absolute -top-2.5 right-2 rounded-full border border-dashed border-[var(--violet)] bg-[var(--paper-raised)] px-1.5 !text-[0.6rem] !tracking-[0.08em] !text-[var(--violet)]">
-            possible match
-          </span>
-        )}
+        <ProofBadge level={r.level} className="absolute -top-2.5 right-2" />
       </Link>
     </li>
   );
@@ -360,31 +365,26 @@ export function FamilyTree({ view }: { view: FamilyView }) {
             viewBox={`0 0 ${width} ${height}`}
             fill="none"
           >
-            {lines
-              .filter((l) => !l.possible)
-              .map((l, i) => (
-                <path
-                  key={`c${i}`}
-                  d={l.d}
-                  stroke="var(--river)"
-                  strokeOpacity="0.6"
-                  strokeWidth="0.08"
-                  strokeLinejoin="round"
-                />
-              ))}
-            {/* possible links on top, so a shared line never hides them */}
-            {lines
-              .filter((l) => l.possible)
-              .map((l, i) => (
-                <path
-                  key={`p${i}`}
-                  d={l.d}
-                  stroke="var(--violet)"
-                  strokeWidth="0.09"
-                  strokeDasharray="0.35 0.25"
-                  strokeLinejoin="round"
-                />
-              ))}
+            {/* weakest links drawn last, so a shared line never hides them */}
+            {LINE_ORDER.flatMap((level) =>
+              lines
+                .filter((l) => l.level === level)
+                .map((l, i) => {
+                  const s = LINE_STYLE[level];
+                  return (
+                    <path
+                      key={`${level}${i}`}
+                      d={l.d}
+                      stroke={s.stroke}
+                      strokeOpacity={s.opacity}
+                      strokeWidth={s.width}
+                      strokeDasharray={s.dash}
+                      strokeLinecap={level === "unproven" ? "round" : undefined}
+                      strokeLinejoin="round"
+                    />
+                  );
+                })
+            )}
           </svg>
           {ROW_ORDER.map(({ row, relation }) => {
             const inRow = nodes.filter((n) => n.row === row);

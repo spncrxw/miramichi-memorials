@@ -1,4 +1,4 @@
-import type { PersonRow, Relation, Relative } from "@/lib/family";
+import type { PersonRow, Relation, Relative, ShownLevel } from "@/lib/family";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -85,3 +85,10 @@ export const GROUP_TITLES: Record<Relation, string> = {
 export function firstName(p: Pick<PersonRow, "given_names" | "display_name">): string {
   return (p.given_names ?? p.display_name).split(/\s+/)[0] ?? p.display_name;
 }
+
+export const LEVEL_LABELS: Record<ShownLevel, string> = {
+  proven: "Proven",
+  probable: "Probable",
+  possible: "Possible",
+  unproven: "Unproven",
+};

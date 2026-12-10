@@ -66,6 +66,14 @@ export interface PersonRow {
 export type RelType = "parent" | "spouse" | "sibling";
 export type Qualifier = "step" | "half" | "adoptive" | "former" | "partner";
 
+/**
+ * Genealogical Proof Standard levels (migrations/0005_relationship_evidence.sql,
+ * family/RESEARCH-PLAN.md). Disproven links are kept in the database for the
+ * record but never read into a family view.
+ */
+export type ProofLevel = "proven" | "probable" | "possible" | "unproven" | "disproven";
+export type ShownLevel = Exclude<ProofLevel, "disproven">;
+
 export interface RelationshipRow {
   person_a: string;
   person_b: string;
@@ -74,6 +82,39 @@ export interface RelationshipRow {
   confidence: number;
   status: "confirmed" | "possible";
   evidence: string; // JSON array of obituary ids
+  rel_id: string | null;
+  proof_level: ProofLevel | null;
+  proof_argument: string | null;
+}
+
+/** Strongest first. */
+export const SHOWN_LEVELS: ShownLevel[] = ["proven", "probable", "possible", "unproven"];
+
+const LEVEL_RANK: Record<ShownLevel, number> = { proven: 0, probable: 1, possible: 2, unproven: 3 };
+
+/**
+ * A link's proof level. Until the evidence pipeline has assessed a link,
+ * the resolver's status stands in: a confirmed match is "probable" (one
+ * notice says so), a possible match stays "possible".
+ */
+export function levelOf(e: Pick<RelationshipRow, "proof_level" | "status">): ShownLevel {
+  const l = e.proof_level;
+  if (l === "proven" || l === "probable" || l === "possible" || l === "unproven") return l;
+  return e.status === "confirmed" ? "probable" : "possible";
+}
+
+/** A relation is only as sure as the weakest link on its path. */
+function weakest(...levels: ShownLevel[]): ShownLevel {
+  return levels.reduce((a, b) => (LEVEL_RANK[b] > LEVEL_RANK[a] ? b : a), "proven");
+}
+
+function strongest(levels: ShownLevel[]): ShownLevel {
+  return levels.reduce((a, b) => (LEVEL_RANK[b] < LEVEL_RANK[a] ? b : a), "unproven");
+}
+
+/** Possible and unproven links are leads, drawn dashed — never shown as fact. */
+export function isTentative(level: ShownLevel): boolean {
+  return level === "possible" || level === "unproven";
 }
 
 export function parseNicknames(p: Pick<PersonRow, "nicknames">): string[] {
@@ -286,6 +327,7 @@ async function edgesTouching(ids: string[], types?: RelType[]): Promise<Relation
       all<RelationshipRow>(
         `SELECT * FROM relationships
          WHERE ${col} IN (${placeholders(chunk.length)})${typeFilter}
+           AND (proof_level IS NULL OR proof_level <> 'disproven')
          LIMIT 2000`,
         [...chunk, ...(types ?? [])]
       )
@@ -315,19 +357,36 @@ export type Relation =
   | "child"
   | "grandchild";
 
+/** One stored relationship behind a relative, with what proves it. */
+export interface LinkProof {
+  /** person_a|person_b|type — unique even before rel_id is filled in. */
+  key: string;
+  relId: string | null;
+  from: string;
+  to: string;
+  type: RelType;
+  qualifier: Qualifier | null;
+  level: ShownLevel;
+  argument: string | null;
+  /** Obituary ids the resolver read the link from (the older evidence column). */
+  obituaryIds: string[];
+}
+
 export interface Relative {
   person: PersonRow;
   relation: Relation;
   /** step / half / adoptive / former / partner, from the edges on the path. */
   qualifier: Qualifier | null;
-  /** True when any link on the path is only a possible match. */
+  /** The weakest proof level on the path (the best path, for inferred siblings). */
+  level: ShownLevel;
+  /** True when the level is possible or unproven: drawn dashed, never stated as fact. */
   possible: boolean;
   /** True for siblings inferred from a shared parent rather than stated. */
   inferred: boolean;
   /** The relative in between: the parent of a grandparent link, the child of a grandchild link. */
   via: string | null;
-  /** Obituary ids supporting the links on the path. */
-  evidence: string[];
+  /** The stored links that make up the relation (two for grandparents, more for inferred siblings). */
+  links: LinkProof[];
 }
 
 /** An edge between two people who are both shown in the family view. */
@@ -336,6 +395,7 @@ export interface FamilyLink {
   to: string;
   type: RelType;
   qualifier: Qualifier | null;
+  level: ShownLevel;
   possible: boolean;
 }
 
@@ -353,17 +413,32 @@ export interface FamilyView {
 interface Step {
   id: string;
   qualifier: Qualifier | null;
-  possible: boolean;
-  evidence: string[];
+  level: ShownLevel;
+  links: LinkProof[];
+}
+
+function proofOf(edge: RelationshipRow): LinkProof {
+  return {
+    key: `${edge.person_a}|${edge.person_b}|${edge.type}`,
+    relId: edge.rel_id ?? null,
+    from: edge.person_a,
+    to: edge.person_b,
+    type: edge.type,
+    qualifier: edge.qualifier,
+    level: levelOf(edge),
+    argument: edge.proof_argument ?? null,
+    obituaryIds: parseEvidence(edge.evidence),
+  };
 }
 
 function stepOf(edge: RelationshipRow, other: string): Step {
-  return {
-    id: other,
-    qualifier: edge.qualifier,
-    possible: edge.status !== "confirmed",
-    evidence: parseEvidence(edge.evidence),
-  };
+  const proof = proofOf(edge);
+  return { id: other, qualifier: edge.qualifier, level: proof.level, links: [proof] };
+}
+
+function uniqueLinks(links: LinkProof[]): LinkProof[] {
+  const seen = new Set<string>();
+  return links.filter((l) => !seen.has(l.key) && !!seen.add(l.key));
 }
 
 /** Combine two links into one two-step relation (grandparent, grandchild). */
@@ -377,14 +452,14 @@ function chain(a: Step, b: Step): Omit<Step, "id"> {
         : null;
   return {
     qualifier: q,
-    possible: a.possible || b.possible,
-    evidence: [...new Set([...a.evidence, ...b.evidence])],
+    level: weakest(a.level, b.level),
+    links: uniqueLinks([...a.links, ...b.links]),
   };
 }
 
-/** Better = confirmed, then unqualified. */
-function rank(r: { possible: boolean; qualifier: Qualifier | null }): number {
-  return (r.possible ? 2 : 0) + (r.qualifier ? 1 : 0);
+/** Better = stronger proof, then unqualified. */
+function rank(r: { level: ShownLevel; qualifier: Qualifier | null }): number {
+  return LEVEL_RANK[r.level] * 2 + (r.qualifier ? 1 : 0);
 }
 
 const SPOUSE_ORDER: Record<string, number> = { "": 0, partner: 1, former: 2 };
@@ -478,7 +553,7 @@ export async function getFamilyView(id: string): Promise<FamilyView | null> {
     const anyStep = paths.some(
       (p) => p.via.qualifier === "step" || p.edge.qualifier === "step"
     );
-    const possible = paths.every((p) => p.via.possible || p.edge.possible);
+    const level = strongest(paths.map((p) => weakest(p.via.level, p.edge.level)));
     const theirs = parentsOf.get(sid) ?? new Set<string>();
     const shared = new Set(paths.map((p) => p.via.id));
     // Half: each has a known parent the other doesn't.
@@ -487,8 +562,8 @@ export async function getFamilyView(id: string): Promise<FamilyView | null> {
     siblings.set(sid, {
       id: sid,
       qualifier: anyStep ? "step" : half ? "half" : null,
-      possible,
-      evidence: [...new Set(paths.flatMap((p) => [...p.via.evidence, ...p.edge.evidence]))],
+      level,
+      links: uniqueLinks(paths.flatMap((p) => [...p.via.links, ...p.edge.links])),
       inferred: true,
     });
   }
@@ -519,10 +594,11 @@ export async function getFamilyView(id: string): Promise<FamilyView | null> {
       person: p,
       relation,
       qualifier: s.qualifier,
-      possible: s.possible,
+      level: s.level,
+      possible: isTentative(s.level),
       inferred: s.inferred ?? false,
       via: s.via ?? null,
-      evidence: s.evidence,
+      links: s.links,
     };
   };
   const build = (relation: Relation, m: Map<string, Step & { via?: string; inferred?: boolean }>) =>
@@ -571,13 +647,76 @@ export async function getFamilyView(id: string): Promise<FamilyView | null> {
     const key = `${e.person_a}|${e.person_b}|${e.type}`;
     if (seen.has(key) || !placed.has(e.person_a) || !placed.has(e.person_b)) continue;
     seen.add(key);
+    const level = levelOf(e);
     view.links.push({
       from: e.person_a,
       to: e.person_b,
       type: e.type,
       qualifier: e.qualifier,
-      possible: e.status !== "confirmed",
+      level,
+      possible: isTentative(level),
     });
   }
   return view;
+}
+
+// ---------------------------------------------------------------------------
+// evidence (migrations/0005_relationship_evidence.sql)
+
+export interface EvidenceRow {
+  id: number;
+  rel_id: string;
+  source_type: "obituary" | "vital_record" | "census" | "cemetery" | "newspaper" | "church" | "other";
+  obituary_id: string | null;
+  citation: string;
+  url: string | null;
+  quote: string | null;
+  verdict: "supports" | "contradicts";
+  source_class: "original" | "derivative" | "authored" | null;
+  information: "primary" | "secondary" | "undetermined" | null;
+  evidence: "direct" | "indirect" | "negative";
+  added_by: string;
+  added_at: string;
+  /** From the obituary, when the source is one in this archive. */
+  obituary_name: string | null;
+  obituary_date: string | null;
+}
+
+/** Every relationship id behind the relatives on a page. */
+export function relIdsOf(relatives: Relative[]): string[] {
+  const ids = new Set<string>();
+  for (const r of relatives) for (const l of r.links) if (l.relId) ids.add(l.relId);
+  return [...ids];
+}
+
+/**
+ * Evidence rows for the given relationships only (the links on one page),
+ * keyed by rel_id: supporting evidence first, then contradicting.
+ */
+export async function getRelationshipEvidence(
+  relIds: string[]
+): Promise<Map<string, EvidenceRow[]>> {
+  const found = new Map<string, EvidenceRow[]>();
+  const lists = await Promise.all(
+    chunks([...new Set(relIds)]).map((chunk) =>
+      all<EvidenceRow>(
+        `SELECT e.*, o.name AS obituary_name,
+                COALESCE(o.passing_date, substr(o.source_created_at, 1, 10)) AS obituary_date
+         FROM relationship_evidence e
+         LEFT JOIN obituaries o ON o.id = e.obituary_id
+         WHERE e.rel_id IN (${placeholders(chunk.length)})
+         ORDER BY e.rel_id, e.verdict = 'contradicts', e.evidence <> 'direct', e.id
+         LIMIT 5000`,
+        chunk
+      )
+    )
+  );
+  for (const rows of lists) {
+    for (const r of rows) {
+      const list = found.get(r.rel_id) ?? [];
+      list.push(r);
+      found.set(r.rel_id, list);
+    }
+  }
+  return found;
 }

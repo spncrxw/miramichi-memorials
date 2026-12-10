@@ -20,4 +20,4 @@ if [ -z "$db" ]; then
   exit 1
 fi
 sqlite3 "$db" < family/fixtures/seed.sql
-echo "Loaded fixture into $db: $(sqlite3 "$db" "SELECT count(*) FROM people WHERE id LIKE 'p_fx_%'") people, $(sqlite3 "$db" "SELECT count(*) FROM relationships WHERE person_a LIKE 'p_fx_%'") relationships."
+echo "Loaded fixture into $db: $(sqlite3 "$db" "SELECT count(*) FROM people WHERE id LIKE 'p_fx_%'") people, $(sqlite3 "$db" "SELECT count(*) FROM relationships WHERE person_a LIKE 'p_fx_%'") relationships, $(sqlite3 "$db" "SELECT count(*) FROM relationship_evidence WHERE rel_id IN (SELECT rel_id FROM relationships WHERE person_a LIKE 'p_fx_%')") evidence rows."
