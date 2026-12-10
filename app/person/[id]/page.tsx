@@ -237,8 +237,10 @@ export default async function PersonPage({ params }: Props) {
         {hasRelatives ? (
           <>
             <p className="mx-auto max-w-2xl pb-5 text-center text-[0.95rem] text-[var(--ink-soft)]">
-              Select anyone to see their own family. The tree is pieced together
-              automatically from obituaries, so it can be incomplete or mistaken.
+              The arrows on a card open more generations: parents above, children
+              and their spouses below. Select a name to re-centre the tree on that
+              person. The tree is pieced together automatically from obituaries, so
+              it can be incomplete or mistaken.
             </p>
             <FamilyTree view={view} />
             <ProofLegend className="mx-auto mt-6 max-w-2xl" />

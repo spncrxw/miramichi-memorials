@@ -40,13 +40,15 @@ export async function FamilyTree({ view }: { view: FamilyView }) {
     years: lifeYears(s.person),
     label: relationLabel(s),
     level: s.level,
+    qualifier: s.qualifier,
   }));
 
   return (
     <figure aria-labelledby="tree-caption" className="m-0">
       <figcaption id="tree-caption" className="sr-only">
-        Family tree diagram for {view.person.display_name}, by generation. Use the arrow
-        buttons on each card to show or hide that person’s parents or children.
+        Family tree diagram for {view.person.display_name}, one list per generation. The
+        arrow buttons on a card show or hide that person’s parents or children; selecting a
+        name opens that person’s own tree.
       </figcaption>
       <TreeScroller label={`Family tree of ${view.person.display_name}`}>
         <ExpandableTree
