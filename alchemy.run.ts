@@ -45,16 +45,20 @@ export default Alchemy.Stack(
 
     // Portrait sizes, served from Cloudflare Images (lib/images.ts). Variants
     // are account-wide, hence the `mm` prefix; names must be alphanumeric.
-    yield* Cloudflare.Images.Variant("mmcard", {
-      fit: "scale-down",
-      width: 600,
-      height: 800,
-    });
-    yield* Cloudflare.Images.Variant("mmportrait", {
-      fit: "scale-down",
-      width: 900,
-      height: 1200,
-    });
+    // Only production owns them: other stages read the same variants, so a
+    // dev stage's teardown can never delete what the live site serves.
+    if (pinned) {
+      yield* Cloudflare.Images.Variant("mmcard", {
+        fit: "scale-down",
+        width: 600,
+        height: 800,
+      });
+      yield* Cloudflare.Images.Variant("mmportrait", {
+        fit: "scale-down",
+        width: 900,
+        height: 1200,
+      });
+    }
 
     const site = yield* Cloudflare.Website.Nextjs("Site", {
       name: pinned?.siteWorkerName,

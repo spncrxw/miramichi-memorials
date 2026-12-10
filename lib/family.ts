@@ -720,3 +720,185 @@ export async function getRelationshipEvidence(
   }
   return found;
 }
+
+// ---------------------------------------------------------------------------
+// expandable tree: one generation at a time, loaded as the reader opens it
+
+/** A person as drawn on a tree card, with what lies beyond them. */
+export interface TreeCard {
+  id: string;
+  name: string;
+  years: string | null;
+  sex: "M" | "F" | null;
+  /** Linked parents and children (not disproven): whether an arrow can open more. */
+  parentCount: number;
+  childCount: number;
+}
+
+export interface TreeEdge {
+  id: string;
+  level: ShownLevel;
+  qualifier: Qualifier | null;
+}
+
+/** A child, with the other parent the reader would expect beside the person. */
+export interface TreeChildEdge extends TreeEdge {
+  otherParent: string | null;
+}
+
+/** One person's immediate family: everything an arrow on their card opens. */
+export interface TreeFamily {
+  id: string;
+  parents: TreeEdge[];
+  /** Spouses first, then co-parents with no recorded marriage (`level` null). */
+  partners: (Omit<TreeEdge, "level"> & { level: ShownLevel | null })[];
+  children: TreeChildEdge[];
+}
+
+export interface TreeChunk {
+  people: Record<string, TreeCard>;
+  families: Record<string, TreeFamily>;
+}
+
+/** At most this many families per request (the API's limit too). */
+export const TREE_BATCH = 24;
+
+function treeYears(p: PersonRow): string | null {
+  const by = p.birth_date?.slice(0, 4);
+  const dy = p.death_date?.slice(0, 4);
+  if (by && dy) return `${by} – ${dy}`;
+  if (dy) return `d. ${dy}`;
+  if (by) return p.is_deceased === 1 ? `${by} – ?` : `b. ${by}`;
+  return p.is_deceased === 1 ? "Deceased" : null;
+}
+
+async function parentChildCounts(
+  ids: string[]
+): Promise<{ parents: Map<string, number>; children: Map<string, number> }> {
+  const parents = new Map<string, number>();
+  const children = new Map<string, number>();
+  const jobs = chunks([...new Set(ids)]).flatMap((chunk) =>
+    (
+      [
+        ["person_b", parents],
+        ["person_a", children],
+      ] as const
+    ).map(async ([col, into]) => {
+      const rows = await all<{ id: string; n: number }>(
+        `SELECT ${col} AS id, COUNT(*) AS n FROM relationships
+         WHERE ${col} IN (${placeholders(chunk.length)}) AND type = 'parent'
+           AND (proof_level IS NULL OR proof_level <> 'disproven')
+         GROUP BY ${col}`,
+        chunk
+      );
+      for (const r of rows) into.set(r.id, r.n);
+    })
+  );
+  await Promise.all(jobs);
+  return { parents, children };
+}
+
+const sexOrder = (p: PersonRow | undefined) => (p?.sex === "M" ? 0 : p?.sex === "F" ? 1 : 2);
+
+/**
+ * The immediate family of each of `ids` — parents, spouses and co-parents,
+ * children — plus a card for everyone named, with counts that say whether
+ * their own arrows lead anywhere. Three or four indexed queries per batch,
+ * however large the connected tree around them is.
+ */
+export async function getTreeFamilies(ids: string[]): Promise<TreeChunk> {
+  const want = [...new Set(ids)].slice(0, TREE_BATCH);
+  const own = await edgesTouching(want);
+  const families = new Map<string, TreeFamily>(
+    want.map((id) => [id, { id, parents: [], partners: [], children: [] }])
+  );
+  const step = (e: RelationshipRow, other: string): TreeEdge => ({
+    id: other,
+    level: levelOf(e),
+    qualifier: e.qualifier,
+  });
+  const childIds = new Set<string>();
+  for (const e of own) {
+    for (const id of [e.person_a, e.person_b]) {
+      const f = families.get(id);
+      if (!f) continue;
+      const other = e.person_a === id ? e.person_b : e.person_a;
+      if (other === id) continue;
+      if (e.type === "parent" && e.person_b === id) f.parents.push(step(e, other));
+      else if (e.type === "parent") {
+        f.children.push({ ...step(e, other), otherParent: null });
+        childIds.add(other);
+      } else if (e.type === "spouse") f.partners.push(step(e, other));
+    }
+  }
+
+  // The children's other parents, so each child hangs from the right couple.
+  const childParents = await edgesTouching([...childIds], ["parent"]);
+  const parentsOfChild = new Map<string, Map<string, RelationshipRow>>();
+  for (const e of childParents) {
+    if (e.type !== "parent") continue;
+    const m = parentsOfChild.get(e.person_b) ?? new Map<string, RelationshipRow>();
+    m.set(e.person_a, e);
+    parentsOfChild.set(e.person_b, m);
+  }
+  for (const f of families.values()) {
+    const partnerIds = new Set(f.partners.map((p) => p.id));
+    for (const c of f.children) {
+      const others = [...(parentsOfChild.get(c.id)?.entries() ?? [])].filter(
+        ([pid, e]) => pid !== f.id && e.qualifier !== "step"
+      );
+      const spouse = others.find(([pid]) => partnerIds.has(pid));
+      const pick = spouse ?? (others.length === 1 ? others[0] : undefined);
+      if (!pick) continue;
+      c.otherParent = pick[0];
+      if (!partnerIds.has(pick[0])) {
+        f.partners.push({ id: pick[0], level: null, qualifier: null });
+        partnerIds.add(pick[0]);
+      }
+    }
+  }
+
+  const named = new Set<string>(want);
+  for (const f of families.values()) {
+    for (const x of [...f.parents, ...f.partners, ...f.children]) named.add(x.id);
+  }
+  const [people, counts] = await Promise.all([getPeople([...named]), parentChildCounts([...named])]);
+
+  const out: TreeChunk = { people: {}, families: {} };
+  for (const id of named) {
+    const p = people.get(id);
+    if (!p) continue;
+    out.people[id] = {
+      id,
+      name: p.display_name,
+      years: treeYears(p),
+      sex: p.sex === "M" || p.sex === "F" ? p.sex : null,
+      parentCount: counts.parents.get(id) ?? 0,
+      childCount: counts.children.get(id) ?? 0,
+    };
+  }
+  const known = <T extends { id: string }>(xs: T[]) => xs.filter((x) => out.people[x.id]);
+  for (const f of families.values()) {
+    if (!out.people[f.id]) continue;
+    const childOrder = (a: { id: string }, b: { id: string }) =>
+      byBirth(people.get(a.id)!, people.get(b.id)!);
+    out.families[f.id] = {
+      id: f.id,
+      // Birth parents first (father, mother), then step-parents and possibles.
+      parents: known(f.parents).sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          sexOrder(people.get(a.id)) - sexOrder(people.get(b.id)) ||
+          childOrder(a, b)
+      ),
+      partners: known(f.partners).sort(
+        (a, b) =>
+          (a.level === null ? 1 : 0) - (b.level === null ? 1 : 0) ||
+          (SPOUSE_ORDER[a.qualifier ?? ""] ?? 3) - (SPOUSE_ORDER[b.qualifier ?? ""] ?? 3) ||
+          childOrder(a, b)
+      ),
+      children: known(f.children).sort(childOrder),
+    };
+  }
+  return out;
+}
