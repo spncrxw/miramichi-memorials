@@ -582,7 +582,8 @@ def main():
         dmap = {d.get("id"): d for d in dec if isinstance(d, dict)}
         for it in items:
             if it["id"] in dmap:
-                judged[it["id"]] = (dmap[it["id"]], {c["record_id"] for c in it["candidates"]})
+                judged[it["id"]] = (dmap[it["id"]], {c["record_id"] for c in it["candidates"]}
+                                    | {d for c in it["candidates"] for d in c.get("duplicate_record_ids", [])})
             elif it["id"] not in judged:
                 in_progress.add(it["id"])
 
