@@ -287,3 +287,30 @@ out. A claim with no output after 3 hours counts as abandoned and is requeued.
 `family/work` (decisions are still read from `family/work/adjudicate`), so an
 experiment does not rewrite the live adjudication queue;
 `RESOLVER_OUT_DIR=<dir> bash family/resolver/verify.sh` checks that output.
+
+## Diffing a build
+
+`bash family/resolver/diff.sh <before.db> <after.db>` compares two databases
+made by `verify.sh`: per table, rows added and removed (ignoring `id`,
+`added_at`, `updated_at`), `proof_level` transitions by `rel_id` (counts plus up
+to 20 examples with names), and totals. A relationship whose proof level
+changed appears as one add and one remove in the `relationships` table; the
+"changed in place" line counts it once. It is read-only and always exits 0; the
+caller decides what to do with the answer.
+
+`bash family/resolver/verify.sh --keep` leaves the verified build at
+`family/work/evidence/last-verified.db` and moves the previous one to
+`last-verified.prev.db`, so the next run's "before" needs no rebuild. A gated
+import script runs, before it imports anything:
+
+```bash
+bun family/resolver/index.ts
+bash family/resolver/verify.sh --keep || exit 1      # integrity gate
+bash family/resolver/diff.sh family/work/evidence/last-verified.prev.db \
+                             family/work/evidence/last-verified.db | tee diff.txt
+# stop for review if diff.txt shows unexpected removals or proof_level moves
+# (e.g. anything leaving 'proven'); only then import resolved.sql.
+```
+
+Run `--keep` once per candidate import: each run rotates the previous file, so
+two runs without an import in between make "before" the unimported build.

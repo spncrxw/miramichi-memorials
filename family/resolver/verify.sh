@@ -4,11 +4,21 @@
 # hold) and check the graph's integrity. Never touches D1.
 #   bash family/resolver/verify.sh            # scratch db in a temp dir
 #   bash family/resolver/verify.sh /path/x.db # keep the db for inspection
+#   bash family/resolver/verify.sh --keep     # keep it at family/work/evidence/last-verified.db;
+#                                             # the previous one moves to last-verified.prev.db,
+#                                             # so `diff.sh last-verified.prev.db last-verified.db`
+#                                             # needs no rebuild (see RESOLVER README, "Diffing a build")
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SQL=${RESOLVER_OUT_DIR:-family/work}/resolved.sql
 EXPORT=family/resolver/data/obituaries.json
-DB=${1:-"$(mktemp -d)/verify.db"}
+if [ "${1:-}" = "--keep" ]; then
+  DB=family/work/evidence/last-verified.db
+  mkdir -p "$(dirname "$DB")"
+  [ -f "$DB" ] && mv -f "$DB" "${DB%.db}.prev.db"
+else
+  DB=${1:-"$(mktemp -d)/verify.db"}
+fi
 rm -f "$DB"
 
 fail=0
