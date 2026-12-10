@@ -6,6 +6,12 @@ export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const FAMILY = resolve(REPO, "family");
 export const WORK = resolve(FAMILY, "work");
 export const RESOLVER = resolve(FAMILY, "resolver");
+/**
+ * Where a run writes resolved.sql, the report, the queue and the merge log.
+ * RESOLVER_OUT_DIR redirects them (for experiments that must not disturb the
+ * live adjudication queue); inputs and decisions are still read from WORK.
+ */
+export const OUT = process.env.RESOLVER_OUT_DIR ? resolve(process.env.RESOLVER_OUT_DIR) : WORK;
 
 const B32 = "abcdefghijklmnopqrstuvwxyz234567";
 

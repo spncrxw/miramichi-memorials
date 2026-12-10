@@ -6,7 +6,7 @@
 #   bash family/resolver/verify.sh /path/x.db # keep the db for inspection
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-SQL=family/work/resolved.sql
+SQL=${RESOLVER_OUT_DIR:-family/work}/resolved.sql
 EXPORT=family/resolver/data/obituaries.json
 DB=${1:-"$(mktemp -d)/verify.db"}
 rm -f "$DB"

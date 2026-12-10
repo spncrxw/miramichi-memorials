@@ -5,13 +5,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MERGE_MIN, writeQueue } from "./adjudicate";
 import { Clusters } from "./clusters";
-import { combineEdges, enforceIntegrity, inferSiblings, obituaryEdges, status, type Edge, type Integrity, type NodeEdge } from "./graph";
-import { ADJ, loadBodyTexts, loadDecisions, loadExtractions, loadObituaries } from "./load";
+import { combineEdges, dropSameByContext, enforceIntegrity, inferSiblings, obituaryEdges, sameByContext, status, type Edge, type Integrity, type NodeEdge } from "./graph";
+import { ADJ_OUT, loadBodyTexts, loadDecisions, loadExtractions, loadObituaries } from "./load";
 import { buildObits, type Obit, type PNode } from "./model";
 import { displayName, fold, surnameKey } from "./names";
 import { writeReport } from "./report";
 import {
   buildSubjectIndex,
+  candidateId,
   coupleCandidates,
   duplicateCandidates,
   mentionMentionCandidates,
@@ -21,7 +22,7 @@ import {
   type Context,
 } from "./score";
 import { inserts } from "./sql";
-import { WORK, dayToIso, hash32, round2 } from "./util";
+import { OUT, dayToIso, hash32, round2 } from "./util";
 
 const t0 = Date.now();
 const log = (m: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`);
@@ -219,9 +220,13 @@ const memb = (i: number) => {
 // ---------------------------------------------------------------- edges
 const nodeEdges: NodeEdge[] = [];
 for (const o of obits.values()) nodeEdges.push(...obituaryEdges(o));
-const integ: Integrity = { selfEdges: 0, contradictions: 0, cycleEdges: 0, extraParents: 0, belowThreshold: 0 };
+const integ: Integrity = { selfEdges: 0, sameByContext: 0, sameByContextPeople: 0, contradictions: 0, cycleEdges: 0, extraParents: 0, belowThreshold: 0 };
 const edgeMap = combineEdges(nodeEdges, personOf, memb, integ);
 inferSiblings(edgeMap);
+// A person never is their own sibling or parent, even under two unmerged records.
+const blocked = (a: number, b: number) => decisions.get(candidateId(nodes, a, b))?.decision === "different";
+dropSameByContext(edgeMap, sameByContext(obits, personOf, cl, blocked), integ);
+log(`one person under two records: ${integ.sameByContext} sibling/parent edges dropped (${integ.sameByContextPeople} people)`);
 enforceIntegrity(edgeMap, integ);
 const edges: Edge[] = [...edgeMap.values()].sort((x, y) => (x.a + x.b + x.type < y.a + y.b + y.type ? -1 : 1));
 log(`${people.length} people, ${edges.length} edges`);
@@ -261,7 +266,8 @@ stmts.push(
     edges.map((e) => [e.a, e.b, e.type, e.qualifier, round2(e.confidence), status(round2(e.confidence)), JSON.stringify(e.evidence)]),
   ),
 );
-const outSql = join(WORK, "resolved.sql");
+const outSql = join(OUT, "resolved.sql");
+mkdirSync(OUT, { recursive: true });
 writeFileSync(outSql, stmts.join("\n") + "\n");
 log(`wrote ${outSql} (${stmts.length} statements)`);
 
@@ -269,9 +275,9 @@ log(`wrote ${outSql} (${stmts.length} statements)`);
 const queue = writeQueue(ctx, cl, allCandidates);
 log(`queue: ${queue.queued} items in ${queue.shards} shards (${queue.inProgress} in progress, ${queue.decided} decided)`);
 
-mkdirSync(join(ADJ, "log"), { recursive: true });
+mkdirSync(join(ADJ_OUT, "log"), { recursive: true });
 writeFileSync(
-  join(ADJ, "log", "merges.jsonl"),
+  join(ADJ_OUT, "log", "merges.jsonl"),
   cl.merges
     .map((m) =>
       JSON.stringify({
@@ -309,5 +315,5 @@ writeReport({
   runDate,
   latestNotice: latestDay ? dayToIso(latestDay) : null,
 });
-log(`wrote ${join(WORK, "resolve-report.md")}`);
+log(`wrote ${join(OUT, "resolve-report.md")}`);
 if (warnings.length) log(`${warnings.length} warnings (see report)`);

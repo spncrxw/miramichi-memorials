@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Relation } from "./relations";
-import { RESOLVER, WORK } from "./util";
+import { OUT, RESOLVER, WORK } from "./util";
 
 export interface ObitRow {
   id: string;
@@ -205,6 +205,8 @@ export interface Decision {
 }
 
 export const ADJ = join(WORK, "adjudicate");
+/** Where the queue and merge log are written (ADJ unless RESOLVER_OUT_DIR is set). */
+export const ADJ_OUT = join(OUT, "adjudicate");
 
 export function loadDecisions(): { decisions: Map<string, Decision>; warnings: string[] } {
   const decisions = new Map<string, Decision>();

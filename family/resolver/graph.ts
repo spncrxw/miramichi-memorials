@@ -1,7 +1,9 @@
 // Relationship edges: derived per obituary between nodes, mapped onto people,
 // combined across obituaries, extended by inference, and checked.
+import type { Clusters } from "./clusters";
 import type { Obit, PNode } from "./model";
-import { VIA_EDGES, type EdgeType } from "./relations";
+import { fold, looseMatch } from "./names";
+import { INVERSE, VIA_EDGES, compose, relIn, type EdgeType, type Relation } from "./relations";
 
 export interface NodeEdge {
   a: number; // node idx; for 'parent', a is the parent
@@ -121,6 +123,8 @@ export function obituaryEdges(o: Obit): NodeEdge[] {
 
 export interface Integrity {
   selfEdges: number;
+  sameByContext: number; // sibling/parent edges between two records of one person (see sameByContext)
+  sameByContextPeople: number;
   contradictions: number;
   cycleEdges: number;
   extraParents: number;
@@ -321,4 +325,99 @@ function findParentCycle(edges: Map<string, Edge>): Edge[] | null {
 
 export function status(c: number): "confirmed" | "possible" {
   return c >= 0.85 ? "confirmed" : "possible";
+}
+
+// ---------------------------------------------------------------------------
+// One person under two records: no sibling or parent edge between them.
+
+const CONTEXT_REL = new Set<Relation>(["sibling", "child", "parent"]);
+const namesOf = (n: PNode) => [...n.givenToks, ...n.nicknames.map(fold)];
+
+/** m's first name or a nickname is the same as, or a variant of, one of n's names; surnames meet. */
+function namesFit(m: PNode, n: PNode): boolean {
+  if (!m.givenToks.length || !n.givenToks.length) return false;
+  if (m.sKeys.length && n.sKeys.length && !m.sKeys.some((k) => n.sKeys.includes(k))) return false;
+  const mine = [m.givenToks[0], ...m.nicknames.map(fold)];
+  return mine.some((a) => namesOf(n).some((b) => looseMatch(a, b)));
+}
+
+/**
+ * Pairs of people ("a|b", a < b) that the family context identifies as one
+ * person whose records were not merged: m is named as a sibling (child,
+ * parent) of O's subject S; X's own notice names S in the inverse relation
+ * but X is not named in O; m's name is X's or a variant of it; sex and dates
+ * agree; the two never appear in one notice; the notices do not name
+ * different parents; X's notice names no one else who fits m; and only one
+ * such X exists. `blocked(m, c)` vetoes a pair (an adjudicated "different").
+ * Typically Glenwood Mills and "brother Glen Mills" in his sister's notice.
+ */
+export function sameByContext(
+  obits: Map<string, Obit>,
+  personOf: (i: number) => string,
+  cl: Clusters,
+  blocked: (m: number, c: number) => boolean,
+): Set<string> {
+  const obitsOf = new Map<string, Set<string>>();
+  const hasSubject = new Set<string>();
+  // "<person of y>|<y.relation>" -> subjects of notices naming that person so
+  const namedBy = new Map<string, { C: PNode; y: PNode }[]>();
+  for (const o of obits.values()) {
+    for (const n of [o.subject, ...o.relatives]) {
+      const p = personOf(n.idx);
+      (obitsOf.get(p) ?? obitsOf.set(p, new Set()).get(p)!).add(o.row.id);
+      if (n.isSubject) hasSubject.add(p);
+      else if (CONTEXT_REL.has(n.relation)) {
+        const k = `${p}|${n.relation}`;
+        (namedBy.get(k) ?? namedBy.set(k, []).get(k)!).push({ C: o.subject, y: n });
+      }
+    }
+  }
+  const parentsOf = (o: Obit) => o.relatives.filter((r) => r.relation === "parent" && !r.qualifier && r.givenToks.length);
+  const out = new Set<string>();
+  for (const O of obits.values()) {
+    const S = personOf(O.subject.idx);
+    for (const m of O.relatives) {
+      if (!CONTEXT_REL.has(m.relation) || !m.givenToks.length) continue;
+      const M = personOf(m.idx);
+      if (hasSubject.has(M)) continue;
+      const found = new Set<string>();
+      for (const { C, y } of namedBy.get(`${S}|${INVERSE[m.relation]}`) ?? []) {
+        const X = personOf(C.idx);
+        if (X === M || X === S || found.has(X)) continue;
+        const ox = obitsOf.get(X)!, om = obitsOf.get(M)!;
+        if (ox.has(O.row.id) || [...om].some((id) => ox.has(id))) continue;
+        if (!namesFit(m, C) || cl.conflict(m.idx, C.idx) || blocked(m.idx, C.idx)) continue;
+        const OC = obits.get(C.obit)!;
+        // Different parents named: different people.
+        if (m.relation === "sibling") {
+          const differ = (["M", "F"] as const).some((sex) => {
+            const a = parentsOf(O).filter((r) => r.sex === sex), b = parentsOf(OC).filter((r) => r.sex === sex);
+            return a.length === 1 && b.length === 1 && personOf(a[0].idx) !== personOf(b[0].idx) && !namesOf(a[0]).some((x) => namesOf(b[0]).some((z) => looseMatch(x, z)));
+          });
+          if (differ) continue;
+        }
+        // If m is not X, m is (y.relation ∘ m.relation) of X: does X's notice name such a person who fits?
+        const alt = compose(y.relation, m.relation).filter((r) => r !== "self");
+        if (OC.relatives.some((z) => z !== y && relIn(z.relation, alt) && (!m.sex || !z.sex || m.sex === z.sex) && namesFit(m, z))) continue;
+        found.add(X);
+      }
+      if (found.size !== 1) continue;
+      const X = [...found][0];
+      out.add(M < X ? `${M}|${X}` : `${X}|${M}`);
+    }
+  }
+  return out;
+}
+
+/** Drop sibling and parent edges between the pairs sameByContext found. */
+export function dropSameByContext(edges: Map<string, Edge>, pairs: Set<string>, integ: Integrity) {
+  const people = new Set<string>();
+  for (const [k, e] of edges) {
+    if (e.type === "spouse") continue;
+    if (!pairs.has(e.a < e.b ? `${e.a}|${e.b}` : `${e.b}|${e.a}`)) continue;
+    edges.delete(k);
+    integ.sameByContext++;
+    people.add(e.a).add(e.b);
+  }
+  integ.sameByContextPeople = people.size;
 }

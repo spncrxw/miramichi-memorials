@@ -7,7 +7,7 @@ import type { Edge, Integrity } from "./graph";
 import type { ObitRow } from "./load";
 import type { Obit, PNode } from "./model";
 import type { Candidate } from "./score";
-import { WORK, round2, sample } from "./util";
+import { OUT, round2, sample } from "./util";
 
 interface ReportInput {
   rows: ObitRow[];
@@ -91,6 +91,7 @@ export function writeReport(r: ReportInput) {
   L.push(hist(r.edges.map((e) => e.confidence), [0.5, 0.6, 0.7, 0.85, 0.9, 0.95, 0.99, 1]), "");
   L.push("### Integrity", "");
   L.push(`- self-edges dropped (both ends merged into one person): ${r.integ.selfEdges}`);
+  L.push(`- sibling/parent edges dropped between two records the family context identifies as one person: ${r.integ.sameByContext} (${r.integ.sameByContextPeople} people)`);
   L.push(`- contradictory edges dropped (same pair, two types or both directions): ${r.integ.contradictions}`);
   L.push(`- extra natural parents dropped (kept the two strongest): ${r.integ.extraParents}`);
   L.push(`- parent-cycle edges dropped: ${r.integ.cycleEdges}`);
@@ -123,5 +124,5 @@ export function writeReport(r: ReportInput) {
     for (const w of r.warnings.slice(0, 100)) L.push(`- ${w}`);
     if (r.warnings.length > 100) L.push(`- … ${r.warnings.length - 100} more`);
   }
-  writeFileSync(join(WORK, "resolve-report.md"), L.join("\n") + "\n");
+  writeFileSync(join(OUT, "resolve-report.md"), L.join("\n") + "\n");
 }

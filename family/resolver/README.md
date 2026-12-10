@@ -67,6 +67,22 @@ that notice's date; "survived by" means alive at it.
    dates costs −3 instead of ruling the match out (extraction slips such as
    "husband of the Clara" happen). If the merge is taken, that flag's date bound
    is dropped.
+   **Loose names.** A relative named in a sibling's or parent's notice by a
+   short or differently spelled form of their name (Glen / Glenn for Glenwood,
+   Rita for Reta, Isabella for Alice Isabelle, "Rickey" for Ricky) is found
+   through loose index keys (3-letter stem, consonant skeleton, vowel pattern;
+   `looseKeys`/`looseMatch` in `names.ts`), and so is a full sibling named
+   without a surname ("sisters Beatrice and Lois"), who is given the subject's
+   birth surname. Such a candidate counts only for a sibling, parent, child or
+   spouse, and only when the context agrees: B's notice names A's subject in
+   the inverse relation, or both notices name the same parent and neither names
+   a parent differently; and the dates fit (no relaxed flag). For every
+   candidate, B's own notice is checked for a **better explanation**: if A's
+   relative is not B, they are (reciprocal relation ∘ their relation) of B,
+   e.g. B's sibling, and if B's notice names such a person whose name fits at
+   least as well, −3; if it fits better, the candidate is dropped ("brother
+   Herbie" when Bert's own notice lists a brother Herbie). Shared relatives say
+   that someone belongs to B's family, not which member they are.
 3. *Mention ↔ mention*, iterated to a fixpoint: once two obituaries are linked
    (their subjects are siblings, spouses, the same person, …), relatives in
    them whose relations compose consistently (my sibling's parent = my parent)
@@ -108,6 +124,17 @@ noisy-OR; the evidence is the list of those obituary ids. An explicit
 qualifier beats silence. Then **siblings are inferred** between children of
 the same parent (product of the two parent edges × 0.95, noisy-OR over shared
 parents; "half" when each has a different confident other parent).
+
+**One person under two records.** Before the integrity pass, sibling and
+parent edges are dropped between two people the family context identifies as
+one person although their records were not merged (`sameByContext` in
+`graph.ts`): a relative named as a sibling (child, parent) of a notice's
+subject S, and someone whose own notice names S in the inverse relation but
+who is not named in that notice, when the names fit (loosely), sex and dates
+agree, the two never appear in one notice, the notices do not name different
+parents, that person's notice names no one else who fits, only one such person
+exists, and no adjudication said "different". A person is never their own
+sibling or parent.
 
 **Integrity.** Of contradictory edges on one pair (two types, or parent both
 ways), keep the strongest. Keep the two strongest natural parents. Break parent
@@ -151,4 +178,8 @@ out. A claim with no output after 3 hours counts as abandoned and is requeued.
 ## Testing id stability
 
 `RESOLVER_EXTRACTIONS_DIR=<dir>` reads extractions from another directory
-(e.g. a subset of `out/`), for comparing runs.
+(e.g. a subset of `out/`), for comparing runs. `RESOLVER_OUT_DIR=<dir>` writes
+`resolved.sql`, the report, the queue and the merge log there instead of
+`family/work` (decisions are still read from `family/work/adjudicate`), so an
+experiment does not rewrite the live adjudication queue;
+`RESOLVER_OUT_DIR=<dir> bash family/resolver/verify.sh` checks that output.

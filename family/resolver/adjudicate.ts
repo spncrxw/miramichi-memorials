@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Clusters } from "./clusters";
-import { ADJ } from "./load";
+import { ADJ, ADJ_OUT } from "./load";
 import type { Obit, PNode } from "./model";
 import { round2 } from "./util";
 import type { Candidate, Context } from "./score";
@@ -133,13 +133,15 @@ export interface QueueResult {
 
 /** Rewrite adjudicate/queue with every open, material, uncertain candidate. */
 export function writeQueue(ctx: Context, cl: Clusters, cands: Candidate[]): QueueResult {
-  for (const d of ["queue", "claimed", "out"]) mkdirSync(join(ADJ, d), { recursive: true });
+  if (ADJ_OUT === ADJ) for (const d of ["claimed", "out"]) mkdirSync(join(ADJ, d), { recursive: true });
+  mkdirSync(join(ADJ_OUT, "queue"), { recursive: true });
   const claimedIds = new Set<string>();
   let maxShard = 0;
   let abandoned = 0;
   const claimedAt = claimTimes();
-  const outs = new Set(readdirSync(join(ADJ, "out")).map((f) => f.replace(/\.json$/, "")));
+  const outs = new Set((existsSync(join(ADJ, "out")) ? readdirSync(join(ADJ, "out")) : []).map((f) => f.replace(/\.json$/, "")));
   for (const d of ["claimed", "out"]) {
+    if (!existsSync(join(ADJ, d))) continue;
     for (const f of readdirSync(join(ADJ, d))) {
       maxShard = Math.max(maxShard, shardNumber(f));
       if (d !== "claimed" || !f.endsWith(".jsonl")) continue;
@@ -152,7 +154,7 @@ export function writeQueue(ctx: Context, cl: Clusters, cands: Candidate[]): Queu
       for (const id of idsIn(join(ADJ, d, f))) claimedIds.add(id);
     }
   }
-  for (const f of readdirSync(join(ADJ, "queue"))) if (f.endsWith(".jsonl")) rmSync(join(ADJ, "queue", f));
+  for (const f of readdirSync(join(ADJ_OUT, "queue"))) if (f.endsWith(".jsonl")) rmSync(join(ADJ_OUT, "queue", f));
 
   const byId = new Map<string, Candidate>();
   for (const c of cands) {
@@ -180,7 +182,7 @@ export function writeQueue(ctx: Context, cl: Clusters, cands: Candidate[]): Queu
   for (let i = 0; i < pending.length; i += SHARD_SIZE) {
     const name = `a${String(maxShard + 1 + shards).padStart(4, "0")}.jsonl`;
     const lines = pending.slice(i, i + SHARD_SIZE).map((c) => JSON.stringify(queueItem(ctx, cl, c)));
-    writeFileSync(join(ADJ, "queue", name), lines.join("\n") + "\n");
+    writeFileSync(join(ADJ_OUT, "queue", name), lines.join("\n") + "\n");
     shards++;
   }
   return { queued: pending.length, shards, inProgress, decided, abandoned };

@@ -32,21 +32,28 @@ relationships and the person's birth, death, marriage and maiden-name details.
 Don't edit anything outside `family/work/research/out/`, don't touch the
 database, don't start subagents, don't send hc messages.
 
-## Sources, in this order (the plan's strategy)
+## Sources, in this order (the plan's strategy, revised after the pilot)
 
-1. **FamilySearch Wiki** pages for New Brunswick / Northumberland County —
-   to find the right record sets; don't re-read them for every unit.
-2. **Provincial Archives of New Brunswick (PANB)** "Vital Statistics from
-   Government Records" online index — births, marriages, deaths within the
-   publicly released years. Marriage registrations are the best evidence for
-   spouse links and maiden names; birth registrations for parents.
-3. **1921 / 1931 Census of Canada** (Library and Archives Canada name search)
-   — households for people born before 1931: parents and siblings.
-4. **Cemetery memorials** (public memorial sites) — gravestone dates and
-   family plots. Look up individual memorials only.
-5. Web search for the person's name with "Miramichi" / the community, to find
-   older obituaries of their parents or spouse (pre-2005) — cite the
-   newspaper or funeral home page.
+1. **NB Genealogical Society, Miramichi Branch research database** — the
+   local society's own transcriptions. Query it ONLY through the shared tool,
+   which rate-limits and caches for every agent on the machine:
+   `python3 -I family/nbgs.py <table> <token>` with one token (a surname, or a
+   distinctive given name); tables: `weddings` (groom and bride with the
+   bride's maiden surname, date: the best evidence for spouse links and maiden
+   names), `births` (parents), `headstones` (dates, family plots),
+   `obituaries` (older notices), `people`, `first_families`. Results cap at
+   100 rows: search the rarer name of a pair and filter the rows yourself.
+   Cite as: NB Genealogical Society, Miramichi Branch, "Research Database",
+   <table>, record <Id no>, <names, date> (https://nbgsmiramichi.ca/nbgs_researchdb/).
+   These are *derivative* (transcriptions) of original registers.
+2. **Web search** (WebSearch tool) for older obituaries of the person's
+   parents or spouse (pre-2005: newspapers, funeral home archives, memorial
+   pages). You may open an ordinary public page with WebFetch (load it with
+   ToolSearch `select:WebFetch` if it isn't loaded); cite the page.
+3. **Do not use** the Provincial Archives of NB search (archives.gnb.ca) or
+   Library and Archives Canada census search: both block automated agents.
+   Ancestry and Find a Grave forbid automated data extraction. Don't try to
+   get around any site's blocks.
 
 Rules:
 - **Deceased people only.** Research the unit's person and their deceased

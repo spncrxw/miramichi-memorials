@@ -4,7 +4,7 @@
 import type { Clusters } from "./clusters";
 import type { Obit, PNode } from "./model";
 import { nameKeys } from "./model";
-import { fold, givenKeys, isMiramichiArea, placeKey, surnameKey, tokenMatch } from "./names";
+import { fold, givenKeys, isMiramichiArea, looseKeys, looseMatch, placeKey, surnameKey, tokenMatch } from "./names";
 import { INVERSE, base, compose, relIn, type Relation } from "./relations";
 import { hash32, round2, sigmoid } from "./util";
 
@@ -36,6 +36,7 @@ interface Terms {
   for: string[];
   against: string[];
   support: boolean;
+  loose?: boolean; // names agree only loosely (a variant, or a surname taken from context): needs the context to agree
 }
 
 function add(t: Terms, v: number, why: string, support = false) {
@@ -58,8 +59,12 @@ const FIRST_W: Record<number, number> = { 3: 2.0, 2: 1.6, 1.5: 1.0, 1: 0.3 };
  * softGiven: tolerate different given names when maiden names agree (a parent
  * or spouse named "Laura" in one notice and "Loretta" in another). Never for
  * siblings, who share a maiden name by definition.
+ * loose: also accept a first name (or a middle name or nickname) that is only
+ * a loose variant of the other's (Glenn / Glenwood, Reta / Rita, Isabella /
+ * Isabelle; see looseMatch), and flag t.loose so the caller can demand that
+ * the relational context agree.
  */
-export function nameTerms(a: PNode, b: PNode, t: Terms, softGiven = false): string | null {
+export function nameTerms(a: PNode, b: PNode, t: Terms, softGiven = false, loose = false): string | null {
   const A = a.givenToks, B = b.givenToks;
   const an = a.nicknames.map(fold), bn = b.nicknames.map(fold);
   if (!A.length || !B.length) return "missing given name";
@@ -78,7 +83,21 @@ export function nameTerms(a: PNode, b: PNode, t: Terms, softGiven = false): stri
     const sameMaiden = !!(a.maiden && b.maiden && surnameKey(a.maiden) === surnameKey(b.maiden));
     if (mid >= 2) add(t, mid === 3 ? 1.2 : 1.0, "goes by a middle name of the other");
     else if (nick >= 2) add(t, 1.4, "nickname matches a name");
-    else if (softGiven && sameMaiden) add(t, -2.5, `given names differ (${A.join(" ")} / ${B.join(" ")}) but maiden names agree`);
+    else if (loose && looseMatch(A[0], B[0])) {
+      add(t, FIRST_W[1], `first name ${A[0]} ~ ${B[0]} (variant)`);
+      t.loose = true;
+      firstAligned = true;
+    } else if (
+      loose &&
+      (B.slice(1).some((x) => looseMatch(A[0], x)) ||
+        A.slice(1).some((x) => looseMatch(x, B[0])) ||
+        bn.some((n) => [...A, ...an].some((x) => looseMatch(x, n))) ||
+        an.some((n) => B.some((x) => looseMatch(n, x))))
+    ) {
+      // Isabella / Alice Isabelle, Dorance / Edward Dorrance, Ricky / Ronald "Rickey".
+      add(t, 0.6, "a variant of a middle name or nickname of the other");
+      t.loose = true;
+    } else if (softGiven && sameMaiden) add(t, -2.5, `given names differ (${A.join(" ")} / ${B.join(" ")}) but maiden names agree`);
     else return `given names differ (${A.join(" ")} / ${B.join(" ")})`;
   }
   if (firstAligned && A.length > 1 && B.length > 1) {
@@ -162,17 +181,29 @@ function corrobMatch(x: PNode, y: PNode, maidenOk = false): number {
   return 1;
 }
 
+interface Corroboration {
+  reciprocal: boolean; // OC names O's subject in the inverse relation
+  parents: number; // parents named in both notices (strong name match)
+  contradicted: boolean; // a parent named differently (not even a variant)
+  explained: boolean; // C's notice names someone else who fits m's name better: m is not C
+}
+
 /**
  * Corroboration for "mention m of obituary O is the subject of obituary OC":
  * people named around m in O should reappear, in the implied relation, in OC.
  */
-function corroboration(m: PNode, O: Obit, OC: Obit, t: Terms) {
-  if (!OC.relatives.length) return;
+function corroboration(m: PNode, O: Obit, OC: Obit, t: Terms): Corroboration {
+  if (!OC.relatives.length) return { reciprocal: false, parents: 0, contradicted: false, explained: false };
   const inv = INVERSE[m.relation];
-  const xs: PNode[] = [O.subject, ...O.relatives.filter((r) => r !== m)];
+  const xs: PNode[] = [O.subject, ...O.relatives.filter((r) => r.idx !== m.idx)];
   const used = new Set<number>();
   let others = 0;
   let reciprocal = false;
+  let recipRel: Relation | null = null;
+  let recipY: PNode | null = null;
+  let parents = 0;
+  let contradicted = false;
+  let explained = false;
   for (const x of xs) {
     const expected = compose(inv, x.relation).filter((r) => r !== "self");
     if (!expected.length) continue;
@@ -188,8 +219,11 @@ function corroboration(m: PNode, O: Obit, OC: Obit, t: Terms) {
     }
     if (!bestY) continue;
     used.add(bestY.idx);
+    if (best === 2 && bestY.relation === "parent") parents++;
     if (x === O.subject) {
       reciprocal = true;
+      recipRel = bestY.relation;
+      recipY = bestY;
       add(t, best === 2 ? 3.0 : 2.0, `reciprocal: ${OC.row.id} names ${bestY.fullName} as ${bestY.relationText}`, true);
     } else if (others < 3) {
       others++;
@@ -204,8 +238,12 @@ function corroboration(m: PNode, O: Obit, OC: Obit, t: Terms) {
       (x) => x.sex === sex && !x.qualifier && compose(inv, x.relation).includes("parent") && x.givenToks.length,
     );
     const got = OC.relatives.filter((y) => y.relation === "parent" && y.sex === sex && !y.qualifier && y.givenToks.length);
-    if (exp.length === 1 && got.length === 1 && corrobMatch(exp[0], got[0]) === 0 && tokenMatch(exp[0].givenToks[0], got[0].givenToks[0]) === 0)
+    if (exp.length === 1 && got.length === 1 && corrobMatch(exp[0], got[0]) === 0 && tokenMatch(exp[0].givenToks[0], got[0].givenToks[0]) === 0) {
+      // For the loose-name gate, only when no name of one is a variant of a name of the other.
+      const names = (n: PNode) => [...n.givenToks, ...n.nicknames.map(fold)];
+      if (!names(exp[0]).some((a) => names(got[0]).some((b) => looseMatch(a, b)))) contradicted = true;
       add(t, -2.5, `${sex === "M" ? "father" : "mother"} differs: ${exp[0].fullName} vs ${got[0].fullName}`);
+    }
   }
   if (base(m.relation) === "spouse") {
     const sp = OC.relatives.filter((y) => y.relation === "spouse");
@@ -214,6 +252,36 @@ function corroboration(m: PNode, O: Obit, OC: Obit, t: Terms) {
       add(t, diedFirst ? -2.5 : -1.0, `${OC.row.id} names a different spouse (${sp.map((y) => y.fullName).join(", ")})`);
     }
   }
+  // A better explanation. Shared relatives say m belongs to C's family, not
+  // which member m is: only the name can tell siblings apart. If m is not C, m
+  // is (recipRel ∘ m.relation) of C (for a sibling with the same parents, C's
+  // sibling). If C's own notice names someone in that relation whose name fits
+  // m as well as C's does, m may well be that person; if it fits better, m is,
+  // and the candidate is dropped ("brother Herbie" in a sister's notice, when
+  // Bert's notice lists a brother Herbie of his own).
+  const alt = recipRel
+    ? compose(recipRel, m.relation).filter((r) => r !== "self")
+    : parents > 0 && m.relation === "sibling"
+      ? (["sibling"] as Relation[])
+      : [];
+  if (alt.length) {
+    const m0 = m.givenToks[0];
+    const fit = (names: string[]) => Math.max(0, ...names.map((g) => tokenMatch(m0, g) || (looseMatch(m0, g) ? 0.5 : 0)));
+    const C = OC.subject;
+    const own = fit([...C.givenToks, ...C.nicknames.map(fold)]);
+    let bestAlt: { y: PNode; f: number } | null = null;
+    for (const y of OC.relatives) {
+      if (y === recipY || !relIn(y.relation, alt) || (m.sex && y.sex && m.sex !== y.sex)) continue;
+      // Surnames must meet, except for a sister, who may go by her married name.
+      const marriedSister = y.relation === "sibling" && y.sex === "F";
+      if (y.sKeys.length && m.sKeys.length && !y.sKeys.some((k) => m.sKeys.includes(k)) && !marriedSister) continue;
+      const f = fit([...y.givenToks.slice(0, 1), ...y.nicknames.map(fold)]);
+      if (f > 0 && f >= own && (!bestAlt || f > bestAlt.f)) bestAlt = { y, f };
+    }
+    if (bestAlt && bestAlt.f > own) explained = true;
+    else if (bestAlt) add(t, -3.0, `${OC.row.id} names its own ${bestAlt.y.relationText ?? bestAlt.y.relation} ${bestAlt.y.fullName}, who fits as well`);
+  }
+  return { reciprocal, parents, contradicted, explained };
 }
 
 export interface Context {
@@ -237,10 +305,18 @@ function indexKeys(n: PNode, all: boolean): string[] {
   return [...new Set(keys)];
 }
 
+/** Surname x loose given-name keys (looseKeys), for variants the exact keys miss. */
+function looseIndexKeys(n: PNode, all: boolean): string[] {
+  const toks = all ? n.givenToks : n.givenToks.slice(0, 1);
+  const keys: string[] = [];
+  for (const s of n.sKeys) for (const g of [...toks, ...n.nicknames.map(fold)]) for (const k of looseKeys(g)) keys.push(`${s}|${k}`);
+  return [...new Set(keys)];
+}
+
 export function buildSubjectIndex(obits: Map<string, Obit>): Map<string, number[]> {
   const idx = new Map<string, number[]>();
   for (const o of obits.values()) {
-    for (const k of indexKeys(o.subject, true)) {
+    for (const k of [...indexKeys(o.subject, true), ...looseIndexKeys(o.subject, true)]) {
       const l = idx.get(k) ?? [];
       l.push(o.subject.idx);
       idx.set(k, l);
@@ -269,6 +345,8 @@ function lookup(ctx: Context, n: PNode): number[] {
   // A mention known by nickname ("Bunny") or by middle name.
   for (const nick of n.nicknames)
     for (const s of n.sKeys) for (const k of givenKeys(nick)) for (const i of ctx.subjectIndex.get(`${s}|${k}`) ?? []) out.add(i);
+  // A shortened or variant spelling of the subject's name (Glen / Glenwood, Reta / Rita).
+  for (const k of looseIndexKeys(n, false)) for (const i of ctx.subjectIndex.get(k) ?? []) out.add(i);
   return [...out];
 }
 
@@ -381,16 +459,33 @@ export function duplicateCandidates(ctx: Context): Candidate[] {
 }
 
 const POS_DAY = 1e8;
+/** Relations for which a loose name variant may merge (see mentionSubjectCandidates). */
+const LOOSE_RELS = new Set<Relation>(["sibling", "parent", "child", "spouse"]);
 const NEG_DAY = -1e8;
 
 // ---------------------------------------------------------------------------
 // Phase 2: a relative named in one obituary is the subject of another
 
+/**
+ * A full sibling named without a surname ("sisters Beatrice and Lois") has
+ * the subject's birth surname: m with that surname, for lookup and scoring
+ * only, or null.
+ */
+function withSiblingSurname(m: PNode, O: Obit): PNode | null {
+  if (m.relation !== "sibling" || m.qualifier) return null;
+  const birth = O.subject.maiden ?? O.subject.surname;
+  const k = surnameKey(birth);
+  return k ? { ...m, surname: birth, sKeys: [k] } : null;
+}
+
 export function mentionSubjectCandidates(ctx: Context, cl: Clusters): Candidate[] {
   const out: Candidate[] = [];
   for (const O of ctx.obits.values()) {
-    for (const m of O.relatives) {
-      if (!m.givenToks.length || !m.sKeys.length) continue;
+    for (const named of O.relatives) {
+      if (!named.givenToks.length) continue;
+      const m = named.sKeys.length ? named : withSiblingSurname(named, O);
+      if (!m) continue;
+      const inferredSurname = m !== named;
       const passing: { c: PNode; t: Terms; relax: boolean; pending: boolean }[] = [];
       for (const ci of lookup(ctx, m)) {
         const c = ctx.nodes[ci];
@@ -399,7 +494,12 @@ export function mentionSubjectCandidates(ctx: Context, cl: Clusters): Candidate[
         const age = ageCheck(m.relation, O.subject.birthYear, c.birthYear);
         if (age === false) continue;
         const t = newTerms(-2.2, "prior: most relatives have no notice here");
-        if (nameTerms(m, c, t)) continue;
+        if (nameTerms(m, c, t, false, true)) continue;
+        // A surname taken from the sibling's notice is as weak as a loose variant.
+        if (inferredSurname) {
+          t.loose = true;
+          t.for.push(`surname ${m.surname} taken from ${O.row.id}'s subject`);
+        }
         // A survivor/predeceased flag that contradicts the dates is often an
         // extraction slip ("husband of the Clara" read as a survivor): penalise
         // heavily and drop that flag's bound if the merge is taken.
@@ -413,7 +513,13 @@ export function mentionSubjectCandidates(ctx: Context, cl: Clusters): Candidate[
         else if (!relax && m.deceased === false && c.deathLo > NEG_DAY) add(t, 0.3, `survivor; ${c.obit} died later (${c.deathDate ?? "?"})`);
         placeTerms(m.residence, c.residence, t);
         const OC = ctx.obits.get(c.obit)!;
-        corroboration(m, O, OC, t);
+        const co = corroboration(m, O, OC, t);
+        if (co.explained) continue;
+        // A loose name variant counts only for close family, and only when the
+        // context agrees: C's own notice names O's subject in the inverse relation
+        // or both notices name the same parents, no parent is named differently,
+        // and the dates fit.
+        if (t.loose && (!LOOSE_RELS.has(base(m.relation)) || !(co.reciprocal || co.parents > 0) || co.contradicted || relax)) continue;
         passing.push({ c, t, relax, pending: !OC.ext && OC.text.length > 40 });
       }
       if (!passing.length) continue;

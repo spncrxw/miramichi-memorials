@@ -175,6 +175,7 @@ const GROUPS: string[][] = [
   ["willard", "will", "willie"],
   ["wilson", "will"],
   ["johanna", "joanna", "hannah", "jo"],
+  ["harriet", "harriett", "hattie", "hatty"],
 ];
 
 const groupsOf = new Map<string, number[]>();
@@ -227,6 +228,63 @@ export function tokenMatch(a: string, b: string): number {
   // Hyphenated / compound: "maryellen" vs "mary"
   if ((x.startsWith(y) || y.startsWith(x)) && Math.min(x.length, y.length) >= 4) return 1;
   return 0;
+}
+
+// Loose given-name variants, for a relative named in a sibling's or parent's
+// notice by a shortened or differently spelled form of their own name
+// (Glen / Glenn / Glenwood, Max / Maxwell, Hughie / Hugh, Reta / Rita, Rhona /
+// Rona). Too weak to merge on alone: callers require the relational context to
+// agree as well.
+
+const undouble = (t: string) => t.replace(/(.)\1+/g, "$1");
+
+/** Undoubled, without a diminutive ending unless the token is a known name (Hughie -> hugh, Kimmy -> kim). */
+function looseStem(token: string): string {
+  const t = fold(token).replace(/-/g, "");
+  const u = undouble(t);
+  if (groupsOf.has(t) || u.length < 4) return u;
+  return u.replace(/(ie|ey|y)$/, "");
+}
+
+const isVowel = (c: string) => "aeiouy".includes(c);
+
+/** Consonant skeleton: a leading vowel as "V", then the consonants but h, doubled letters collapsed. */
+function skeleton(token: string): string {
+  const u = undouble(fold(token).replace(/-/g, ""));
+  if (!u) return "";
+  return undouble((isVowel(u[0]) ? "V" : u[0]) + u.slice(1).replace(/[aeiouyh]/g, ""));
+}
+
+/** Index keys under which loose variants of a given-name token meet. */
+export function looseKeys(token: string): string[] {
+  const st = looseStem(token);
+  const sk = skeleton(token);
+  const keys: string[] = [];
+  if (st.length >= 3) keys.push(`~p:${st.slice(0, 3)}`);
+  if (sk.replace("V", "").length >= 2) keys.push(`~s:${sk}`);
+  if (st.length >= 4) keys.push(`~v:${st.length}:${st.replace(/[aeiouy]/g, "_")}`);
+  return keys;
+}
+
+/**
+ * A loose variant: one name a prefix of the other (at least 3 letters, after
+ * undoubling and dropping a diminutive ending), one vowel for another, or the
+ * same consonants with a vowel or an h more or less.
+ */
+export function looseMatch(a: string, b: string): boolean {
+  if (tokenMatch(a, b) > 0) return true;
+  const x = looseStem(a), y = looseStem(b);
+  if (x.length < 3 || y.length < 3) return false;
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x];
+  if (l.startsWith(s)) return true;
+  // One vowel for another (Lyla / Lila, Reta / Rita).
+  if (x.length === y.length && x.length >= 4) {
+    const diff = [...x].map((c, i) => [c, y[i]]).filter(([p, q]) => p !== q);
+    if (diff.length === 1 && isVowel(diff[0][0]) && isVowel(diff[0][1])) return true;
+  }
+  // Same consonants, a vowel or an h more or less (Rhona / Rona, Erma / Irma, Daryl / Darl).
+  const sx = skeleton(a);
+  return Math.min(x.length, y.length) >= 4 && sx.replace("V", "").length >= 2 && sx === skeleton(b) && Math.abs(x.length - y.length) <= 1;
 }
 
 const TITLE_TOKENS = new Set([
