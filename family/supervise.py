@@ -20,9 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JOB = os.environ.get("FAMILY_JOB", "")  # "" = family extraction, "burial" = burial pass
 WORK = os.path.join(HERE, "work", JOB) if JOB else os.path.join(HERE, "work")
-SPEC = {"burial": "family/BURIAL.md", "adjudicate": "family/ADJUDICATION.md"}.get(JOB, "family/EXTRACTION.md")
+SPEC = {"burial": "family/BURIAL.md", "adjudicate": "family/ADJUDICATION.md", "research": "family/RESEARCH-AGENT.md"}.get(JOB, "family/EXTRACTION.md")
 # Validator path relative to family/.
-VALIDATOR = {"burial": "burial_validate.py", "adjudicate": "resolver/adjudicate_validate.py"}.get(JOB, "validate.py")
+VALIDATOR = {"burial": "burial_validate.py", "adjudicate": "resolver/adjudicate_validate.py", "research": "research_validate.py"}.get(JOB, "validate.py")
 QUEUE, CLAIMED, OUT = (os.path.join(WORK, d) for d in ("queue", "claimed", "out"))
 CONCURRENCY = int(sys.argv[1]) if len(sys.argv) > 1 else 6
 SHARDS_PER_AGENT = int(sys.argv[2]) if len(sys.argv) > 2 else 3
