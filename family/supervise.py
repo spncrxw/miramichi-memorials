@@ -77,7 +77,7 @@ def requeue_invalid() -> int:
 
 
 def launch(i: int) -> dict:
-    name = f"extract-{i}"
+    name = f"{JOB or 'extract'}-{i}"
     prompt = (
         f"Read {SPEC} and follow it exactly. Your agent name is {name}. "
         f"Do up to {SHARDS_PER_AGENT} shards (stop earlier if claim.py prints NONE). "
@@ -87,6 +87,9 @@ def launch(i: int) -> dict:
            "--permission-mode", "auto", prompt)
     addr = d.get("address")
     log(f"launched {name} -> {addr}")
+    if not addr:
+        log(f"launch failed for {name}: {d}")
+        return None
     return {"name": name, "addr": addr, "started": time.time()}
 
 
@@ -118,8 +121,10 @@ def main() -> None:
         log(f"round {rnd}: {queued()} shards queued, concurrency {CONCURRENCY}")
         while queued() > 0 or running:
             while queued() > 0 and len(running) < concurrency():
-                running.append(launch(counter))
+                agent = launch(counter)
                 counter += 1
+                if agent:
+                    running.append(agent)
                 time.sleep(5)
             time.sleep(30)
             for agent in list(running):
