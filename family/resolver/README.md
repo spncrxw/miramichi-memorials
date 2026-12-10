@@ -7,8 +7,9 @@ Turns the per-obituary extractions (`family/work/out/*.json`, see
 ```sh
 bun family/resolver/export.ts      # once, and whenever obituaries are added/removed:
                                    # read-only SELECT from production D1 -> data/obituaries.json
-bun family/resolver/index.ts       # -> family/work/resolved.sql, resolve-report.md,
-                                   #    adjudicate/queue/*.jsonl, adjudicate/log/merges.jsonl
+bun family/resolver/index.ts       # -> family/work/resolved.sql, resolve-report.md, evidence-report.md,
+                                   #    adjudicate/queue/*.jsonl, adjudicate/log/merges.jsonl,
+                                   #    conflicts/queue/*.jsonl
 bash family/resolver/verify.sh     # load into scratch SQLite + integrity checks
 ```
 
@@ -16,7 +17,9 @@ A run takes seconds and is deterministic: the same inputs give the same file
 (`updated_at` is the newest extraction file's mtime, not the clock). It runs on
 whatever extraction files exist, so re-run it as more arrive.
 
-`resolved.sql` is a full replacement (DELETE, then multi-row INSERTs, no
+`resolved.sql` needs migration 0005 (`rel_id`, `proof_level`,
+`proof_argument`, `relationship_evidence`) applied first. It is a full
+replacement (DELETE, then multi-row INSERTs, no
 BEGIN/COMMIT, every statement < 100 KB), for
 `wrangler d1 execute <db> --file family/work/resolved.sql`. Re-export first if
 obituaries may have been deleted since the last export: every row references
@@ -35,6 +38,12 @@ obituaries may have been deleted since the last export: every row references
 | `clusters.ts` | union-find with merge constraints |
 | `graph.ts` | edges per obituary, combination, sibling inference, integrity |
 | `adjudicate.ts` | the ambiguity queue (`family/ADJUDICATION.md`) |
+| `evidence.ts` | rel ids, citations, evidence rows, proof-level rules, the FAN pass |
+| `text.ts` | quotes from the notice text; does the text tie a grandchild to its parent? |
+| `conflicts.ts` | conflict rules, the judging queue (`family/CONFLICTS.md`), judges' decisions |
+| `external.ts` | research agents' results and the NBGS wedding matcher's output |
+| `evidence_report.ts` | `evidence-report.md` |
+| `conflicts_validate.py` | for judging agents |
 | `adjudicate_claim.py`, `adjudicate_validate.py` | for adjudicating agents |
 | `report.ts`, `sql.ts`, `util.ts`, `export.ts`, `verify.sh` | |
 
@@ -146,6 +155,101 @@ newest notices that mention them; the fullest given names; nicknames merged.
 `obituary_id` is their subject notice with the most text. `is_deceased`: 1 if
 they have an obituary or any notice says predeceased; 0 only if a notice within
 ten years of the newest notice names them as a survivor; otherwise NULL.
+
+## Evidence and proof levels
+
+Phase A of `family/RESEARCH-PLAN.md`; schema in
+`migrations/0005_relationship_evidence.sql`. Every relationship gets
+`rel_id` = `'r_'` + first 16 hex of sha256(`"<person_a>|<person_b>|<type>"`)
+(`family/research_units.py` uses the same rule), evidence rows and a proof
+level.
+
+**Evidence rows.** One `obituary` row per notice that supports the
+relationship (`added_by 'resolver'`), with the notice's own words (`quote`,
+found in the text around the names; `[as extracted] …` when the names can't be
+found), a citation (funeral home, subject, death and posting dates, our
+obituary page) and the page URL. Obituaries are *authored* sources; the
+information is *secondary* when the statement concerns the older generation
+(the subject's parents, grandparents, aunts and uncles, parents-in-law),
+otherwise *primary*. The row is **direct** when the notice states that relation
+between those two people: the subject and a relative ("son John"), a
+`spouse_ref` couple ("son John (Mary)"), an in-law convention (parent-in-law of
+the only spouse; in-law `via_ref` chains), or a descent `via_ref` that the text
+ties to the parent ("Valerie (Tom) and their daughters Katie and Emma",
+"Braedon (Tracey and Joel)": `viaTied` in `text.ts`). It is **indirect** when
+the resolver inferred it: a `via_ref` grandchild, niece or great-grandchild
+grouped by surname alone, the subject's only spouse as the children's other
+parent, the subject's parents as the siblings' parents, co-listed siblings, a
+child's spouse as the grandchildren's parent, and siblings inferred across
+notices from a shared parent (one row per notice that gave a parent link).
+
+**Rule levels.** Independent sources: notices about one person (duplicates)
+count once; an external record counts by its citation.
+- *proven*: direct evidence in 2+ independent sources, or direct evidence and
+  reciprocity (each person's own notice bears on the link), or 2+ independent
+  sources with direct or **strong indirect** evidence;
+- *probable*: direct or strong indirect evidence in one source;
+- *possible*: weak indirect evidence only (surname grouping, the only spouse
+  as the other parent, a child's spouse as the grandchildren's parent,
+  siblings inferred across notices from one shared parent).
+
+Strong indirect evidence (`STRONG_BASIS` in `graph.ts`): siblings named
+together in one notice (`co-siblings`), two children of one parent named
+together in one notice (`co-children`), and the subject's stated parents as
+the parents of the full siblings listed in the same notice
+(`parents-of-siblings`; never for half or step siblings). A different parent
+named elsewhere makes it a conflict (*unproven*), as for any link. When strong
+indirect evidence carries the level, the resolver writes the argument
+("Probable by correlation: notice mcg-54175 names them together as
+siblings. No conflicting evidence.").
+- *unproven*: the relationship is at stake in an open conflict, or a source
+  contradicts it;
+- *disproven*: contradicted. Kept in `relationships` (with its evidence and an
+  argument) but never displayed; `verify.sh` applies the structural checks to
+  the other levels only.
+
+**Order of a run.** Edges are combined per person pair, then:
+1. *FAN pass* (`fanPass`) on parent links whose only support is a surname
+   grouping: the parent's own notice (names this child, loosely matched? →
+   direct evidence, *upgraded*; names other children only → negative evidence,
+   *disproven*), the child's own notice (names this parent? → upgraded; names
+   another parent of that sex → disproven), and the child's siblings' notices
+   (name this parent → indirect corroboration, *probable*; name another →
+   conflict). Mixed results go to the judges.
+2. Relationships judged or researched *disproven* leave the structure.
+3. Sibling inference; one person under two records (self-links): those edges
+   are *disproven* by rule with an argument.
+4. Integrity, where a decided level outranks direct evidence, which outranks
+   the model's confidence. A third natural parent that was only inferred,
+   against two parents stated directly, is *disproven* by rule; any other
+   person with 3+ natural parents is a conflict.
+5. Conflict rules on the final tree (`detectConflicts`): 3+ current spouses,
+   two natural parents of one sex, a relation word against the person's sex
+   ("son" for a woman), chronology (parent under 12 or over 55/75 at the birth,
+   child born after the parent's death), and any external record that
+   contradicts a link. Every relationship at stake is *unproven* until judged.
+6. Judges' decisions (`conflicts/out/*.json`, `family/CONFLICTS.md`) set the
+   level and argument of each relationship they cover; a `duplicate_of`
+   conclusion hides a duplicate record's link and is listed as a merge hint.
+   Judges may add obituary evidence rows (`added_by 'judge agent'`).
+7. External research (`research/out`, `research/pilot-*/out`,
+   `nbgs/wedding_evidence.json`, `nbgs/wedding_conflicts.json`): findings
+   become evidence rows (`added_by 'research agent'`; NBGS weddings as
+   `vital_record`, others by their citation) and count as independent sources
+   in the rules, so a marriage record plus an obituary statement is *proven*.
+   A conclusion replaces the level when it is stronger, or when it is weaker
+   and the unit found contradicting evidence. A judge's decision on the same
+   relationship wins. `nbgs/wedding_duplicate_couples.json` is listed in the
+   report as merge hints; nothing merges them.
+
+The conflict queue lives in `family/work/conflicts/` (`RESOLVER_CONFLICTS_DIR`
+overrides it), whatever `RESOLVER_OUT_DIR` says, so agents always find it:
+`queue/cNNNN.jsonl`, 20 items per shard, kinds interleaved; claims with
+`python3 -I family/claim.py <agent> conflicts`. Item ids hash the kind, focus
+person and relationships at stake; an item is not requeued once it has a
+decision, or once every relationship in it has one. `evidence-report.md`
+counts levels after each step, evidence by source and type, conflicts, the
+FAN pass, research ingested, and 20 random relationships per level.
 
 ## Stable person ids
 
